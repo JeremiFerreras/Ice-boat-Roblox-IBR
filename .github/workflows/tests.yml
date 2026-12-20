@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "tools/**"
+      - ".github/workflows/tests.yml"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LUAU_VERSION: "0.748"
+
+jobs:
+  luau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Luau
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/luau"
+          curl --fail --location --silent --show-error \
+            --retry 6 --retry-all-errors --retry-delay 3 --retry-max-time 150 \
+            "https://github.com/luau-lang/luau/releases/download/${LUAU_VERSION}/luau-ubuntu.zip" \
+            --output "$RUNNER_TEMP/luau.zip"
+          unzip -q "$RUNNER_TEMP/luau.zip" -d "$RUNNER_TEMP/luau"
+          test -x "$RUNNER_TEMP/luau/luau"
+          echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
+
+      - name: Sealed files are intact
+        run: python tools/seal.py
+
+      - name: Every script compiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            luau-compile "$file" >/dev/null
+            count=$((count + 1))
+          done < <(find src -type f -name '*.luau' -print0 | sort -z)
+          echo "PASS: $count script(s) compile"
+
+      - name: Run the Luau test suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' test_file; do
+            echo "==> $test_file"
+            luau "$test_file"
+            count=$((count + 1))
+          done < <(find tests/luau -type f -name 'run-*.luau' -print0 | sort -z)
+          echo "PASS: $count suite(s)"
+
+      - name: The place rebuilds from src/
+        run: python tools/place.py build build/IceBoat.rbxlx
