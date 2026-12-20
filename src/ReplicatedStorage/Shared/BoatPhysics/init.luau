@@ -7,7 +7,9 @@
 --    "arrastra" y se alinea poco a poco (derrape).
 --  * Inercia de giro: la velocidad de guiñada sube y baja suavemente (no gira de golpe).
 --  * A más velocidad, el giro máximo baja (curvas amplias).
--- Las colisiones y los rebotes los resuelve el motor de Roblox (elasticidad de bote y paredes).
+--  * Turbo (Shift, ilimitado): más empuje y más velocidad máxima, pero con menos giro, más
+--    inercia de giro y menos agarre, así que complica las curvas.
+-- Las colisiones y los rebotes (con muros y con otros botes) los resuelve el motor de Roblox.
 -- Unidades: studs y segundos. El eje de avance es (fx, fz), unitario.
 
 local BoatPhysics = {}
@@ -27,8 +29,12 @@ local function turnScale(speed: number, p): number
 end
 
 -- Velocidad máxima real con el acelerador a fondo (equilibrio entre empuje y resistencia).
-function BoatPhysics.topSpeed(p): number
-	return p.Acceleration / (p.Acceleration / p.MaxSpeed + p.RollingDrag)
+-- boost: 0 = sin turbo, 1 = turbo a fondo.
+function BoatPhysics.topSpeed(p, boost: number?): number
+	local b = boost or 0
+	local accel = lerp(p.Acceleration, p.BoostAcceleration, b)
+	local reference = lerp(p.MaxSpeed, p.BoostMaxSpeed, b)
+	return accel / (accel / reference + p.RollingDrag)
 end
 
 -- Un paso de simulación.
@@ -38,6 +44,7 @@ end
 --   throttle   -1..1 (adelante / marcha atrás o freno)
 --   steer      -1..1 (positivo = derecha)
 --   brake      true = freno de mano (frena también el deslizamiento lateral)
+--   boost      0..1 intensidad del turbo (el cliente lo suaviza al pulsar/soltar Shift)
 -- Devuelve vx, vz, yawRate nuevos.
 function BoatPhysics.step(
 	vx: number,
@@ -48,11 +55,17 @@ function BoatPhysics.step(
 	throttle: number,
 	steer: number,
 	brake: boolean,
+	boost: number,
 	dt: number,
 	p
 ): (number, number, number)
 	throttle = math.clamp(throttle, -1, 1)
 	steer = math.clamp(steer, -1, 1)
+	boost = math.clamp(boost, 0, 1)
+
+	local accel = lerp(p.Acceleration, p.BoostAcceleration, boost)
+	local reference = lerp(p.MaxSpeed, p.BoostMaxSpeed, boost)
+	local grip = p.LateralGrip * lerp(1, p.BoostGripScale, boost)
 
 	-- Eje lateral (perpendicular al morro).
 	local sx, sz = -fz, fx
@@ -61,8 +74,8 @@ function BoatPhysics.step(
 
 	-- Empuje.
 	if throttle > 0 then
-		local headroom = math.clamp(1 - vf / p.MaxSpeed, 0, 1)
-		vf += p.Acceleration * throttle * headroom * dt
+		local headroom = math.clamp(1 - vf / reference, 0, 1)
+		vf += accel * throttle * headroom * dt
 	elseif throttle < 0 then
 		if vf > 0.5 then
 			-- Primero frena, sin pasar a marcha atrás en el mismo paso.
@@ -81,16 +94,19 @@ function BoatPhysics.step(
 
 	-- Resistencia al avance y agarre lateral (exponenciales: no dependen del dt).
 	vf *= math.exp(-p.RollingDrag * dt)
-	vs *= math.exp(-p.LateralGrip * dt)
+	vs *= math.exp(-grip * dt)
 
-	-- Giro con inercia.
+	-- Giro con inercia (el turbo reduce el giro máximo y lo hace más lento de iniciar y de quitar).
 	local speed = math.sqrt(vf * vf + vs * vs)
-	local target = -steer * p.MaxYawRate * turnScale(speed, p)
+	local maxRate = p.MaxYawRate * lerp(1, p.BoostTurnScale, boost)
+	local target = -steer * maxRate * turnScale(speed, p)
 	local response = if steer ~= 0 then p.YawResponse else p.YawRelease
+	response *= lerp(1, p.BoostYawInertia, boost)
 	yawRate += (target - yawRate) * (1 - math.exp(-response * dt))
 
-	-- Tope suave de velocidad total.
-	local limit = p.MaxSpeed * 1.1
+	-- Tope suave de velocidad total (sobre la velocidad máxima con turbo, para no frenar en seco
+	-- al soltar Shift: el bote pierde la velocidad extra solo por la resistencia).
+	local limit = p.BoostMaxSpeed * 1.1
 	if speed > limit then
 		local k = limit / speed
 		vf *= k

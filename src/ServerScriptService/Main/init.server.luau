@@ -1,11 +1,37 @@
 -- Servidor: construye la pista y, al aparecer cada jugador, le crea su bote y lo sienta dentro.
 -- La física del bote corre en el cliente dueño del bote (ver StarterPlayerScripts/BoatClient).
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
+
+-- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
+-- (van dentro del bote y no deben engancharse con otros botes).
+for _, group in { "Boats", "Riders" } do
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup(group)
+	end)
+end
+PhysicsService:CollisionGroupSetCollidable("Boats", "Boats", true)
+PhysicsService:CollisionGroupSetCollidable("Riders", "Boats", false)
+PhysicsService:CollisionGroupSetCollidable("Riders", "Riders", false)
+PhysicsService:CollisionGroupSetCollidable("Riders", "Default", false)
+
+local function makeRider(character: Model)
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CollisionGroup = "Riders"
+		end
+	end
+	character.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("BasePart") then
+			descendant.CollisionGroup = "Riders"
+		end
+	end)
+end
 
 local track = TrackBuilder.build(Config.Boat)
 
@@ -43,6 +69,7 @@ local function onCharacter(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	character:WaitForChild("HumanoidRootPart")
 
+	makeRider(character)
 	removeBoat(player)
 	local boat = BoatBuilder.create(player, track.Slots[claimSlot(player)], Config.Boat, boatsFolder)
 	boatOf[player] = boat

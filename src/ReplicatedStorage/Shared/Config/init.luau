@@ -7,18 +7,26 @@ local Config = {
 
 -- Ajustes del bote (studs y segundos). Se leen en cliente (física) y servidor (construcción).
 Config.Boat = {
-	-- Física (ver BoatPhysics). Velocidad máxima real ~86 studs/s (más inercia: arranca y frena más lento).
-	Acceleration = 36, -- empuje con el acelerador a fondo
-	MaxSpeed = 110, -- referencia del empuje; la velocidad máxima real sale de topSpeed()
+	-- Física (ver BoatPhysics). Velocidad máxima real: ~62 studs/s normal, ~100 con turbo (Shift).
+	Acceleration = 25, -- empuje con el acelerador a fondo
+	MaxSpeed = 80, -- referencia del empuje; la velocidad máxima real sale de topSpeed()
 	MaxReverseSpeed = 25,
 	ReverseAcceleration = 25,
-	BrakeDecel = 45, -- frenar (S yendo hacia delante) o freno de mano (Espacio)
+	BrakeDecel = 22, -- frenar (S yendo hacia delante) o freno de mano (Espacio): frena con calma
 	RollingDrag = 0.09, -- resistencia al avance por segundo: en hielo casi no frena solo
 	LateralGrip = 0.9, -- agarre lateral por segundo: más bajo = más derrape
-	MaxYawRate = 1.3, -- rad/s
-	YawResponse = 3.5, -- rapidez con la que el giro llega al objetivo al girar
-	YawRelease = 2, -- rapidez con la que el giro se apaga al soltar la dirección
+	MaxYawRate = 1.65, -- rad/s
+	YawResponse = 4.7, -- rapidez con la que el giro llega al objetivo al girar
+	YawRelease = 2.7, -- rapidez con la que el giro se apaga al soltar la dirección
 	HighSpeedTurnScale = 0.55, -- giro máximo relativo a velocidad máxima
+
+	-- Turbo (Shift, sin límite de tiempo): más rápido, pero complica los giros.
+	BoostAcceleration = 39,
+	BoostMaxSpeed = 130,
+	BoostTurnScale = 0.7, -- giro máximo con turbo respecto al normal
+	BoostYawInertia = 0.65, -- multiplica la rapidez de giro: menor = más tiempo en girar y en dejar de girar
+	BoostGripScale = 0.55, -- agarre lateral con turbo respecto al normal: más derrape
+	BoostBlendRate = 3, -- rapidez con la que entra y sale el turbo al pulsar/soltar Shift
 
 	-- Colisiones (las resuelve el motor)
 	Bounciness = 0.4, -- rebote contra las paredes (0 = se pega, 1 = rebote total)

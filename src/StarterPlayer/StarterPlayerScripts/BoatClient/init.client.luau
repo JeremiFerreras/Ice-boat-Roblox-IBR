@@ -1,5 +1,6 @@
 -- Cliente: controla el bote propio (el cliente dueño del bote simula su física) y mueve la cámara.
---   W/S o stick: acelerar / frenar y marcha atrás    A/D o stick: girar    Espacio: freno de mano
+--   W/S o stick: acelerar / frenar y marcha atrás    A/D o stick: girar
+--   Espacio: freno de mano    Shift (R2 en gamepad): turbo, ilimitado pero complica los giros
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +30,14 @@ ContextActionService:BindActionAtPriority("IceBoatBrake", function(_, state)
 	braking = state == Enum.UserInputState.Begin
 	return Enum.ContextActionResult.Sink -- evita que Espacio haga saltar y bajarse
 end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+
+local function readBoost(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+		or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR2)
+end
+
+local boost = 0 -- 0..1, suavizado para que el turbo entre y salga con progresividad
 
 local function readInput(): (number, number)
 	if controls then
@@ -72,6 +81,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	local velocity = hull.AssemblyLinearVelocity
 	local throttle, steer = readInput()
+	boost += ((readBoost() and 1 or 0) - boost) * (1 - math.exp(-P.BoostBlendRate * dt))
 	local vx, vz, yawRate = BoatPhysics.step(
 		velocity.X,
 		velocity.Z,
@@ -81,6 +91,7 @@ RunService.Heartbeat:Connect(function(dt)
 		throttle,
 		steer,
 		braking,
+		boost,
 		dt,
 		P
 	)
@@ -118,5 +129,5 @@ RunService:BindToRenderStep("IceBoatCamera", Enum.RenderPriority.Camera.Value + 
 	local pos = hull.Position - camLook.Unit * P.CameraDistance + Vector3.new(0, P.CameraHeight, 0)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = CFrame.lookAt(pos, hull.Position + Vector3.new(0, 2, 0))
-	camera.FieldOfView = 70 + 25 * math.clamp(speed / 90, 0, 1)
+	camera.FieldOfView = 70 + 25 * math.clamp(speed / 100, 0, 1)
 end)

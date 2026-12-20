@@ -13,6 +13,7 @@ local BOW_OFFSET = CFrame.new(0, 0, -HULL_SIZE.Z / 2) * CFrame.Angles(0, math.ra
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
 	local part = Instance.new("Part")
+	part.CollisionGroup = "Boats"
 	part.Name = name
 	part.Size = size
 	part.CFrame = cframe
@@ -54,6 +55,7 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	seat.CFrame = origin * SEAT_OFFSET
 	seat.Color = DARK
 	seat.Material = Enum.Material.SmoothPlastic
+	seat.CollisionGroup = "Boats"
 	seat.CanCollide = false
 	seat.Massless = true
 	seat.Parent = model

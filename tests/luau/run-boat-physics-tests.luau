@@ -13,13 +13,13 @@ local function check(name, condition)
 end
 
 -- Simula `seconds` con el bote apuntando por ahora a +X y actualizando el morro con el giro.
-local function simulate(seconds, throttle, steer, brake, start)
+local function simulate(seconds, throttle, steer, brake, start, boost)
 	local s = start or { vx = 0, vz = 0, yaw = 0, rate = 0 }
 	local steps = math.floor(seconds / DT)
 	for _ = 1, steps do
 		-- Morro: yaw = 0 apunta a +X (convención propia de la prueba).
 		local fx, fz = math.cos(s.yaw), -math.sin(s.yaw)
-		s.vx, s.vz, s.rate = BoatPhysics.step(s.vx, s.vz, s.rate, fx, fz, throttle, steer, brake, DT, P)
+		s.vx, s.vz, s.rate = BoatPhysics.step(s.vx, s.vz, s.rate, fx, fz, throttle, steer, brake, boost or 0, DT, P)
 		s.yaw += s.rate * DT
 	end
 	return s
@@ -30,13 +30,15 @@ local function speed(s)
 end
 
 local top = BoatPhysics.topSpeed(P)
-check("velocidad máxima teórica entre 75 y 95 studs/s", top > 75 and top < 95)
+check("velocidad máxima normal entre 55 y 70 studs/s", top > 55 and top < 70)
+local boostTop = BoatPhysics.topSpeed(P, 1)
+check("con turbo la velocidad máxima es al menos 50 % mayor", boostTop > top * 1.5 and boostTop < 115)
 
 local s = simulate(10, 1, 0, false)
 check("acelerador a fondo llega cerca de la velocidad máxima", speed(s) > top * 0.97 and speed(s) <= top * 1.01)
 
 local early = simulate(1, 1, 0, false)
-check("en 1 s ya va rápido pero no al máximo", speed(early) > 20 and speed(early) < top * 0.6)
+check("en 1 s ya va rápido pero no al máximo", speed(early) > 15 and speed(early) < top * 0.6)
 
 -- Inercia: al soltar el acelerador sigue deslizando.
 local coast = simulate(3, 0, 0, false, simulate(10, 1, 0, false))
@@ -46,11 +48,11 @@ check("tras 3 s sin acelerar conserva más del 55 % de la velocidad", speed(coas
 local cruising = simulate(10, 1, 0, false)
 local braked = simulate(1, -1, 0, false, { vx = cruising.vx, vz = cruising.vz, yaw = cruising.yaw, rate = 0 })
 local brakedForward = braked.vx * math.cos(braked.yaw) - braked.vz * math.sin(braked.yaw)
-check("S frena yendo hacia delante (sigue avanzando, pero mucho más lento)", brakedForward > 0 and speed(braked) < speed(cruising) * 0.6)
+check("S frena con calma: en 1 s pierde entre 20 % y 50 % y sigue avanzando", brakedForward > 0 and speed(braked) < speed(cruising) * 0.8 and speed(braked) > speed(cruising) * 0.5)
 local held = simulate(6, -1, 0, false, { vx = cruising.vx, vz = cruising.vz, yaw = cruising.yaw, rate = 0 })
 local heldForward = held.vx * math.cos(held.yaw) - held.vz * math.sin(held.yaw)
 check("manteniendo S tras detenerse entra en marcha atrás", heldForward < -5)
-local handbrake = simulate(3, 0, 0, true, simulate(10, 1, 0, false))
+local handbrake = simulate(4, 0, 0, true, simulate(10, 1, 0, false))
 check("el freno de mano detiene el bote", speed(handbrake) < 1)
 
 -- Marcha atrás limitada.
@@ -85,6 +87,37 @@ local fastTurn = simulate(0.6, 0, 1, false, simulate(10, 1, 0, false))
 check("a tope de velocidad el giro máximo es menor que a velocidad media", math.abs(fastTurn.rate) < math.abs(midTurn.rate))
 
 -- Robustez: dt grande o entradas fuera de rango no producen NaN ni velocidades absurdas.
-local vx, vz, rate = BoatPhysics.step(500, -500, 50, 1, 0, 5, -9, false, 1, P)
+local vx, vz, rate = BoatPhysics.step(500, -500, 50, 1, 0, 5, -9, false, 7, 1, P)
 check("entradas extremas no producen NaN", vx == vx and vz == vz and rate == rate)
-check("tope de velocidad", math.sqrt(vx * vx + vz * vz) <= P.MaxSpeed * 1.1 + 0.001)
+check("tope de velocidad", math.sqrt(vx * vx + vz * vz) <= P.BoostMaxSpeed * 1.1 + 0.001)
+
+-- Turbo: más rápido, pero complica los giros.
+local boosted = simulate(14, 1, 0, false, nil, 1)
+check("con turbo supera claramente la velocidad normal", speed(boosted) > top * 1.4)
+
+local normalTurn = simulate(0.8, 0, 1, false, { vx = 60, vz = 0, yaw = 0, rate = 0 }, 0)
+local boostTurn = simulate(0.8, 0, 1, false, { vx = 60, vz = 0, yaw = 0, rate = 0 }, 1)
+check("con turbo gira menos a la misma velocidad", math.abs(boostTurn.rate) < math.abs(normalTurn.rate) * 0.8)
+
+local function retainedAfterRelease(boost)
+	local turning = simulate(1.5, 0, 1, false, { vx = 60, vz = 0, yaw = 0, rate = 0 }, boost)
+	local before = math.abs(turning.rate)
+	local after = math.abs(simulate(0.3, 0, 0, false, turning, boost).rate)
+	return after / before
+end
+check("con turbo el giro tarda más en apagarse al soltar", retainedAfterRelease(1) > retainedAfterRelease(0))
+
+local function lateralSpeed(state)
+	local fx, fz = math.cos(state.yaw), -math.sin(state.yaw)
+	return math.abs(state.vx * -fz + state.vz * fx)
+end
+local function lateralRetained(boost)
+	local turning = simulate(1.2, 0, 1, false, { vx = 60, vz = 0, yaw = 0, rate = 0 }, boost)
+	local before = lateralSpeed(turning)
+	turning.rate = 0
+	return lateralSpeed(simulate(0.5, 0, 0, false, turning, boost)) / before
+end
+check("con turbo el derrape dura más (menos agarre lateral)", lateralRetained(1) > lateralRetained(0))
+local driftNormal, driftBoost = lateralRetained(0), lateralRetained(1)
+print(string.format("info: deriva normal %.2f, turbo %.2f, retiene normal %.2f, turbo %.2f;", driftNormal, driftBoost, retainedAfterRelease(0), retainedAfterRelease(1)))
+print(string.format("info: top normal %.1f, top turbo %.1f, giro normal %.2f, giro turbo %.2f", top, boostTop, normalTurn.rate, boostTurn.rate))
