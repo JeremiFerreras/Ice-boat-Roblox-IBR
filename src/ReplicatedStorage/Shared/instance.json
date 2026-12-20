@@ -1,0 +1,30 @@
+{
+  "attributes": {
+    "class": "Folder",
+    "referent": "RBX2"
+  },
+  "fields": [
+    {
+      "tag": "Properties",
+      "attributes": {},
+      "text": "\n\t\t\t\t",
+      "children": [
+        {
+          "tag": "string",
+          "attributes": {
+            "name": "Name"
+          },
+          "text": "Shared",
+          "children": []
+        }
+      ]
+    }
+  ],
+  "children": [
+    "ReplicatedStorage/Shared/Config"
+  ],
+  "layout": [
+    false,
+    true
+  ]
+}

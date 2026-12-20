@@ -1,0 +1,39 @@
+name: Convert .rbxl to .rbxlx
+
+# Para quien no tiene Rust: sube el .rbxl al repo y lánzalo a mano indicando su ruta.
+# El .rbxlx resultante se descarga del artefacto y se extrae con `python tools/place.py export`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Ruta del .rbxl dentro del repo (por ejemplo starter/MiJuego.rbxl)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Convert
+        env:
+          INPUT_PATH: ${{ github.event.inputs.path }}
+        run: |
+          set -euo pipefail
+          test -f "$INPUT_PATH"
+          mkdir -p build
+          cargo run --release --manifest-path tools/rbxl-convert/Cargo.toml -- "$INPUT_PATH" build/converted.rbxlx
+
+      - name: Upload the converted place (unarchived RBXLX)
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/converted.rbxlx
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,30 @@
+{
+  "attributes": {
+    "class": "ServerScriptService",
+    "referent": "RBX4"
+  },
+  "fields": [
+    {
+      "tag": "Properties",
+      "attributes": {},
+      "text": "\n\t\t\t",
+      "children": [
+        {
+          "tag": "string",
+          "attributes": {
+            "name": "Name"
+          },
+          "text": "ServerScriptService",
+          "children": []
+        }
+      ]
+    }
+  ],
+  "children": [
+    "ServerScriptService/Main"
+  ],
+  "layout": [
+    false,
+    true
+  ]
+}

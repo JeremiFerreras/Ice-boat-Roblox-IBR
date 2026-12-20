@@ -1,0 +1,68 @@
+name: Build Roblox Studio place
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tools/place.py"
+      - ".github/workflows/build-place.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-place:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Rebuild the place from src/
+        run: |
+          python tools/place.py build build/IceBoat.rbxlx
+          test -s build/IceBoat.rbxlx
+
+      - name: Validate the rebuilt place
+        shell: bash
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("build/IceBoat.rbxlx").getroot()
+          assert root.tag == "roblox", root.tag
+
+          # Studio rejects places that contain duplicate instance UniqueIds.
+          ids = [
+              (n.text or "").strip().lower()
+              for n in root.iter("UniqueId")
+              if n.get("name") == "UniqueId" and (n.text or "").strip()
+          ]
+          dupes = sorted(v for v, c in Counter(ids).items() if c > 1)
+          assert not dupes, f"duplicate UniqueIds: {dupes}"
+
+          scripts = [i for i in root.iter("Item") if i.get("class") in ("Script", "LocalScript", "ModuleScript")]
+          empty = [
+              i.findtext('Properties/string[@name="Name"]')
+              for i in scripts
+              if not (i.findtext('Properties/ProtectedString[@name="Source"]') or "").strip()
+          ]
+          assert not empty, f"scripts with empty source: {empty}"
+          print(f"PASS: {len(list(root.iter('Item')))} instances, {len(scripts)} scripts, {len(ids)} unique ids")
+          PY
+
+      - name: Upload the place (unarchived RBXLX)
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/IceBoat.rbxlx
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

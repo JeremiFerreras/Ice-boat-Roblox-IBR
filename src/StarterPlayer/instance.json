@@ -1,0 +1,30 @@
+{
+  "attributes": {
+    "class": "StarterPlayer",
+    "referent": "RBX8"
+  },
+  "fields": [
+    {
+      "tag": "Properties",
+      "attributes": {},
+      "text": "\n\t\t\t",
+      "children": [
+        {
+          "tag": "string",
+          "attributes": {
+            "name": "Name"
+          },
+          "text": "StarterPlayer",
+          "children": []
+        }
+      ]
+    }
+  ],
+  "children": [
+    "StarterPlayer/StarterPlayerScripts"
+  ],
+  "layout": [
+    false,
+    true
+  ]
+}

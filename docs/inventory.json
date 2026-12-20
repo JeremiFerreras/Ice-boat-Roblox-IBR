@@ -1,0 +1,39 @@
+{
+  "instances": 10,
+  "classes": {
+    "Folder": 1,
+    "ModuleScript": 1,
+    "ReplicatedStorage": 1,
+    "Script": 1,
+    "ServerScriptService": 1,
+    "ServerStorage": 1,
+    "StarterGui": 1,
+    "StarterPlayer": 1,
+    "StarterPlayerScripts": 1,
+    "Workspace": 1
+  },
+  "scripts": [
+    {
+      "path": "src/ReplicatedStorage/Shared/Config/init.luau",
+      "className": "ModuleScript",
+      "sha256": "73b3ae086d14f325507a8412dcd57f4a07837c486bf601f9b99cc381a4dc4255"
+    },
+    {
+      "path": "src/ServerScriptService/Main/init.server.luau",
+      "className": "Script",
+      "sha256": "324f189b742547d8f97f99af65ddbeb9955bc5d0b704ce291f462a1379848c22"
+    }
+  ],
+  "referents": {
+    "RBX0": "src/Workspace",
+    "RBX1": "src/ReplicatedStorage",
+    "RBX2": "src/ReplicatedStorage/Shared",
+    "RBX3": "src/ReplicatedStorage/Shared/Config",
+    "RBX4": "src/ServerScriptService",
+    "RBX5": "src/ServerScriptService/Main",
+    "RBX6": "src/ServerStorage",
+    "RBX7": "src/StarterGui",
+    "RBX8": "src/StarterPlayer",
+    "RBX9": "src/StarterPlayer/StarterPlayerScripts"
+  }
+}
