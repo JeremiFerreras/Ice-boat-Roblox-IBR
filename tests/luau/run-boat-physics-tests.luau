@@ -1,0 +1,90 @@
+-- Pruebas de la física del bote sin Roblox. Ejecutar: luau tests/luau/run-boat-physics-tests.luau
+local BoatPhysics = require("../../src/ReplicatedStorage/Shared/BoatPhysics")
+local Config = require("../../src/ReplicatedStorage/Shared/Config")
+
+local P = Config.Boat
+local DT = 1 / 60
+
+local function check(name, condition)
+	if not condition then
+		error("FAIL " .. name, 2)
+	end
+	print("PASS " .. name)
+end
+
+-- Simula `seconds` con el bote apuntando por ahora a +X y actualizando el morro con el giro.
+local function simulate(seconds, throttle, steer, brake, start)
+	local s = start or { vx = 0, vz = 0, yaw = 0, rate = 0 }
+	local steps = math.floor(seconds / DT)
+	for _ = 1, steps do
+		-- Morro: yaw = 0 apunta a +X (convención propia de la prueba).
+		local fx, fz = math.cos(s.yaw), -math.sin(s.yaw)
+		s.vx, s.vz, s.rate = BoatPhysics.step(s.vx, s.vz, s.rate, fx, fz, throttle, steer, brake, DT, P)
+		s.yaw += s.rate * DT
+	end
+	return s
+end
+
+local function speed(s)
+	return math.sqrt(s.vx * s.vx + s.vz * s.vz)
+end
+
+local top = BoatPhysics.topSpeed(P)
+check("velocidad máxima teórica entre 75 y 95 studs/s", top > 75 and top < 95)
+
+local s = simulate(10, 1, 0, false)
+check("acelerador a fondo llega cerca de la velocidad máxima", speed(s) > top * 0.97 and speed(s) <= top * 1.01)
+
+local early = simulate(1, 1, 0, false)
+check("en 1 s ya va rápido pero no al máximo", speed(early) > 20 and speed(early) < top * 0.6)
+
+-- Inercia: al soltar el acelerador sigue deslizando.
+local coast = simulate(3, 0, 0, false, simulate(10, 1, 0, false))
+check("tras 3 s sin acelerar conserva más del 55 % de la velocidad", speed(coast) > top * 0.55)
+
+-- Freno.
+local cruising = simulate(10, 1, 0, false)
+local braked = simulate(1, -1, 0, false, { vx = cruising.vx, vz = cruising.vz, yaw = cruising.yaw, rate = 0 })
+local brakedForward = braked.vx * math.cos(braked.yaw) - braked.vz * math.sin(braked.yaw)
+check("S frena yendo hacia delante (sigue avanzando, pero mucho más lento)", brakedForward > 0 and speed(braked) < speed(cruising) * 0.6)
+local held = simulate(6, -1, 0, false, { vx = cruising.vx, vz = cruising.vz, yaw = cruising.yaw, rate = 0 })
+local heldForward = held.vx * math.cos(held.yaw) - held.vz * math.sin(held.yaw)
+check("manteniendo S tras detenerse entra en marcha atrás", heldForward < -5)
+local handbrake = simulate(3, 0, 0, true, simulate(10, 1, 0, false))
+check("el freno de mano detiene el bote", speed(handbrake) < 1)
+
+-- Marcha atrás limitada.
+local reverse = simulate(8, -1, 0, false)
+check("la marcha atrás no pasa de su máximo", speed(reverse) <= P.MaxReverseSpeed + 0.5 and speed(reverse) > 5)
+
+-- Inercia de giro: no gira de golpe y sigue girando un rato al soltar.
+local fast = simulate(8, 1, 0, false)
+local turning = simulate(0.1, 1, 1, false, fast)
+check("el giro no es instantáneo", math.abs(turning.rate) < P.MaxYawRate * 0.6)
+local steady = simulate(2, 1, 1, false, fast)
+check("girando se acerca al máximo de giro de esa velocidad", math.abs(steady.rate) > P.MaxYawRate * 0.4)
+local released = simulate(0.2, 1, 0, false, steady)
+check("al soltar la dirección sigue girando un momento", math.abs(released.rate) > 0.05)
+
+-- Derrape: con el bote girado, la velocidad todavía apunta casi hacia donde iba.
+local before = simulate(8, 1, 0, false)
+local slide = simulate(0.4, 0, 1, false, before)
+local heading = math.atan2(-math.sin(slide.yaw), math.cos(slide.yaw))
+local travel = math.atan2(slide.vz, slide.vx)
+local drift = math.abs(math.atan2(math.sin(heading - travel), math.cos(heading - travel)))
+check("derrapa: el rumbo de la velocidad queda detrás del morro", drift > 0.1)
+local regrip = simulate(3, 0, 0, false, slide)
+local heading2 = math.atan2(-math.sin(regrip.yaw), math.cos(regrip.yaw))
+local travel2 = math.atan2(regrip.vz, regrip.vx)
+local drift2 = math.abs(math.atan2(math.sin(heading2 - travel2), math.cos(heading2 - travel2)))
+check("recupera agarre: el derrape baja con el tiempo", drift2 < drift)
+
+-- El giro máximo es el mayor a velocidad media y baja a tope de velocidad.
+local midTurn = simulate(0.6, 0, 1, false, { vx = P.MaxSpeed * 0.25, vz = 0, yaw = 0, rate = 0 })
+local fastTurn = simulate(0.6, 0, 1, false, simulate(10, 1, 0, false))
+check("a tope de velocidad el giro máximo es menor que a velocidad media", math.abs(fastTurn.rate) < math.abs(midTurn.rate))
+
+-- Robustez: dt grande o entradas fuera de rango no producen NaN ni velocidades absurdas.
+local vx, vz, rate = BoatPhysics.step(500, -500, 50, 1, 0, 5, -9, false, 1, P)
+check("entradas extremas no producen NaN", vx == vx and vz == vz and rate == rate)
+check("tope de velocidad", math.sqrt(vx * vx + vz * vz) <= P.MaxSpeed * 1.1 + 0.001)

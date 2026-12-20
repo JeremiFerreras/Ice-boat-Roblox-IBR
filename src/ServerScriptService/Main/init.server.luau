@@ -1,4 +1,93 @@
+-- Servidor: construye la pista y, al aparecer cada jugador, le crea su bote y lo sienta dentro.
+-- La física del bote corre en el cliente dueño del bote (ver StarterPlayerScripts/BoatClient).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Config = require(ReplicatedStorage.Shared.Config)
+local TrackBuilder = require(script.Parent.TrackBuilder)
+local BoatBuilder = require(script.Parent.BoatBuilder)
+
+local track = TrackBuilder.build(Config.Boat)
+
+local boatsFolder = Instance.new("Folder")
+boatsFolder.Name = "Boats"
+boatsFolder.Parent = workspace
+
+local slotOwner: { [number]: Player } = {}
+local slotOf: { [Player]: number } = {}
+local boatOf: { [Player]: any } = {}
+
+local function claimSlot(player: Player): number
+	if slotOf[player] then
+		return slotOf[player]
+	end
+	for i = 1, #track.Slots do
+		if not slotOwner[i] then
+			slotOwner[i] = player
+			slotOf[player] = i
+			return i
+		end
+	end
+	return player.UserId % #track.Slots + 1 -- más jugadores que puestos: se reutiliza uno
+end
+
+local function removeBoat(player: Player)
+	local boat = boatOf[player]
+	if boat then
+		boat.Model:Destroy()
+		boatOf[player] = nil
+	end
+end
+
+local function onCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	character:WaitForChild("HumanoidRootPart")
+
+	removeBoat(player)
+	local boat = BoatBuilder.create(player, track.Slots[claimSlot(player)], Config.Boat, boatsFolder)
+	boatOf[player] = boat
+
+	-- Aparece directo en su bote.
+	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
+	boat.Seat:Sit(humanoid)
+	pcall(function()
+		boat.Hull:SetNetworkOwner(player)
+	end)
+
+	-- Si se baja (salto, choque), vuelve a sentarse.
+	humanoid.Seated:Connect(function(active)
+		if active then
+			return
+		end
+		task.wait(0.25)
+		if boat.Model.Parent and humanoid.Parent and humanoid.Health > 0 then
+			boat.Seat:Sit(humanoid)
+		end
+	end)
+end
+
+local function setupPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+
+Players.RespawnTime = 2
+Players.PlayerAdded:Connect(setupPlayer)
+for _, player in Players:GetPlayers() do
+	setupPlayer(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	removeBoat(player)
+	local slot = slotOf[player]
+	if slot then
+		slotOwner[slot] = nil
+		slotOf[player] = nil
+	end
+end)
 
 print(Config.GameName .. " server started")

@@ -20,8 +20,11 @@
       ]
     }
   ],
-  "children": [],
+  "children": [
+    "StarterPlayer/StarterPlayerScripts/BoatClient"
+  ],
   "layout": [
-    false
+    false,
+    true
   ]
 }

@@ -1,8 +1,9 @@
 {
-  "instances": 10,
+  "instances": 14,
   "classes": {
     "Folder": 1,
-    "ModuleScript": 1,
+    "LocalScript": 1,
+    "ModuleScript": 4,
     "ReplicatedStorage": 1,
     "Script": 1,
     "ServerScriptService": 1,
@@ -16,12 +17,32 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "73b3ae086d14f325507a8412dcd57f4a07837c486bf601f9b99cc381a4dc4255"
+      "sha256": "1e113256fdff1751ecf32882482f1a77e08daefef6e29ec64e32ad70b53390f9"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
+      "className": "ModuleScript",
+      "sha256": "d1504ca29795cab675a5bbc2edb247dfa6195895668bb34dc14be72fea0fe19f"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "324f189b742547d8f97f99af65ddbeb9955bc5d0b704ce291f462a1379848c22"
+      "sha256": "8bfe73acaea20584b7d87d5128cca42e8872ea8e7093711e10d6b89f4f877817"
+    },
+    {
+      "path": "src/ServerScriptService/TrackBuilder/init.luau",
+      "className": "ModuleScript",
+      "sha256": "2262d5b023a7e2580d945c0a2928ae791518ecb9f8be8e8a2a659b53edd94322"
+    },
+    {
+      "path": "src/ServerScriptService/BoatBuilder/init.luau",
+      "className": "ModuleScript",
+      "sha256": "bf73f2329692567ae38cc9c42966f2b0d11d07cbb589e88338cad148dab6ae8a"
+    },
+    {
+      "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
+      "className": "LocalScript",
+      "sha256": "be2a948a5bd87f016cfc76368b8ce5971dabef6c01d2184fd6160e5ac2ec4660"
     }
   ],
   "referents": {
@@ -29,11 +50,15 @@
     "RBX1": "src/ReplicatedStorage",
     "RBX2": "src/ReplicatedStorage/Shared",
     "RBX3": "src/ReplicatedStorage/Shared/Config",
+    "RBX10": "src/ReplicatedStorage/Shared/BoatPhysics",
     "RBX4": "src/ServerScriptService",
     "RBX5": "src/ServerScriptService/Main",
+    "RBX11": "src/ServerScriptService/TrackBuilder",
+    "RBX12": "src/ServerScriptService/BoatBuilder",
     "RBX6": "src/ServerStorage",
     "RBX7": "src/StarterGui",
     "RBX8": "src/StarterPlayer",
-    "RBX9": "src/StarterPlayer/StarterPlayerScripts"
+    "RBX9": "src/StarterPlayer/StarterPlayerScripts",
+    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient"
   }
 }

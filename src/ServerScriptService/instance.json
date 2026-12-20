@@ -21,10 +21,14 @@
     }
   ],
   "children": [
-    "ServerScriptService/Main"
+    "ServerScriptService/Main",
+    "ServerScriptService/TrackBuilder",
+    "ServerScriptService/BoatBuilder"
   ],
   "layout": [
     false,
+    true,
+    true,
     true
   ]
 }
