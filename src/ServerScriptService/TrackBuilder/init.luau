@@ -93,6 +93,7 @@ function TrackBuilder.build(boatConfig)
 			floors
 		)
 		floor.Material = Enum.Material.Ice
+		floor.CollisionGroup = "TrackFloor" -- los botes no chocan con el suelo: lo siguen con rayos (sin falsos choques en las juntas)
 		floor.CustomPhysicalProperties = iceProps
 
 		-- Líneas de borde discontinuas (cada dos muestras) y raya central (cada cuatro): dan referencia de

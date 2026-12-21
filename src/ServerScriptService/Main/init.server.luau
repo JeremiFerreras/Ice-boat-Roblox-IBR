@@ -11,7 +11,7 @@ local Scenery = require(script.Parent.Scenery)
 
 -- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
 -- (van dentro del bote y no deben engancharse con otros botes).
-for _, group in { "Boats", "Riders" } do
+for _, group in { "Boats", "Riders", "TrackFloor" } do
 	pcall(function()
 		PhysicsService:RegisterCollisionGroup(group)
 	end)
@@ -20,6 +20,11 @@ PhysicsService:CollisionGroupSetCollidable("Boats", "Boats", true)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Boats", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Riders", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Default", false)
+-- El suelo del circuito no choca con nada: el bote flota sobre él (ver BoatClient).
+PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Boats", false)
+PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Riders", false)
+PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Default", false)
+PhysicsService:CollisionGroupSetCollidable("TrackFloor", "TrackFloor", false)
 
 local function makeRider(character: Model)
 	for _, descendant in character:GetDescendants() do
@@ -40,6 +45,11 @@ Scenery.build(track) -- decoración: no afecta a la física ni a las colisiones
 local boatsFolder = Instance.new("Folder")
 boatsFolder.Name = "Boats"
 boatsFolder.Parent = workspace
+
+-- El bote nace anclado (sin suelo con colisión se caería) y se suelta cuando el cliente avisa.
+local readyRemote = Instance.new("RemoteEvent")
+readyRemote.Name = "BoatReady"
+readyRemote.Parent = ReplicatedStorage
 
 local slotOwner: { [number]: Player } = {}
 local slotOf: { [Player]: number } = {}
@@ -67,6 +77,17 @@ local function removeBoat(player: Player)
 	end
 end
 
+local function releaseBoat(player: Player)
+	local boat = boatOf[player]
+	if boat and boat.Hull.Parent and boat.Hull.Anchored then
+		boat.Hull.Anchored = false
+		pcall(function()
+			boat.Hull:SetNetworkOwner(player)
+		end)
+	end
+end
+readyRemote.OnServerEvent:Connect(releaseBoat)
+
 local function onCharacter(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	character:WaitForChild("HumanoidRootPart")
@@ -77,10 +98,13 @@ local function onCharacter(player: Player, character: Model)
 	boatOf[player] = boat
 
 	-- Aparece directo en su bote.
+	boat.Hull.Anchored = true
 	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
 	boat.Seat:Sit(humanoid)
-	pcall(function()
-		boat.Hull:SetNetworkOwner(player)
+	task.delay(6, function() -- por si el cliente nunca avisa
+		if boatOf[player] == boat then
+			releaseBoat(player)
+		end
 	end)
 
 	-- Si se baja (salto, choque), vuelve a sentarse.

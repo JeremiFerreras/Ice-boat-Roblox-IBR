@@ -29,10 +29,14 @@ Config.Boat = {
 	BoostBlendRate = 3, -- rapidez con la que entra y sale el turbo al pulsar/soltar Shift
 
 	-- Pendientes: parte de la gravedad que actúa sobre el bote en una rampa (1 = hielo real, muy fuerte)
-	SlopeGravity = 0.25,
+	SlopeGravity = 0.2,
 	GroundRayLength = 8, -- rayo hacia abajo para detectar suelo y su inclinación
 	GroundMaxDistance = 5.5, -- más lejos que esto se considera en el aire
 	AlignRate = 12, -- rapidez con la que el bote se inclina para seguir el suelo
+	HoverHeight = 0.75, -- altura del centro del casco sobre el suelo (el bote no toca el suelo: flota)
+	HoverStiffness = 25, -- con qué fuerza vuelve a su altura
+	HoverMaxSpeed = 60, -- velocidad vertical máxima de esa corrección
+	AirRecoverTime = 1.5, -- segundos en el aire tras los que se devuelve al último punto del suelo
 
 	-- Colisiones (las resuelve el motor)
 	Bounciness = 0.4, -- rebote contra las paredes (0 = se pega, 1 = rebote total)

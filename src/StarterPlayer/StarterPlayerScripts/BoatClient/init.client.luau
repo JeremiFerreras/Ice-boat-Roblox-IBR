@@ -69,8 +69,8 @@ local curUp = Vector3.yAxis
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
--- Normal del suelo bajo el bote, o nil si está en el aire.
-local function groundNormal(hull: BasePart): Vector3?
+-- Suelo bajo el bote (resultado del rayo), o nil si está en el aire.
+local function groundHit(hull: BasePart): RaycastResult?
 	local track = workspace:FindFirstChild("Track")
 	local floor = track and track:FindFirstChild("Floor")
 	if not floor then
@@ -79,10 +79,17 @@ local function groundNormal(hull: BasePart): Vector3?
 	rayParams.FilterDescendantsInstances = { floor }
 	local result = workspace:Raycast(hull.Position + curUp * 2, -curUp * P.GroundRayLength, rayParams)
 	if result and result.Distance < P.GroundMaxDistance then
-		return result.Normal
+		return result
 	end
 	return nil
 end
+
+-- El suelo del circuito no tiene colisión con los botes: el bote flota a HoverHeight del suelo y lo
+-- sigue con rayos. Así no hay falsos choques en las juntas entre piezas del suelo.
+local readyRemote = ReplicatedStorage:WaitForChild("BoatReady")
+local announcedHull: BasePart? = nil
+local lastGround: CFrame? = nil
+local airTime = 0
 
 RunService.Heartbeat:Connect(function(dt)
 	local hull = getHull()
@@ -91,8 +98,19 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	dt = math.min(dt, 1 / 20)
 
+	if announcedHull ~= hull then
+		announcedHull = hull
+		lastGround = nil
+		airTime = 0
+		readyRemote:FireServer() -- el servidor suelta el bote (nace anclado)
+	end
+	if hull.Anchored then
+		return
+	end
+
 	local cf = hull.CFrame
-	local normal = groundNormal(hull)
+	local hit = groundHit(hull)
+	local normal = if hit then hit.Normal else nil
 	local targetUp = normal or Vector3.yAxis
 	curUp = curUp:Lerp(targetUp, 1 - math.exp(-(if normal then P.AlignRate else 2) * dt)).Unit
 
@@ -131,8 +149,23 @@ RunService.Heartbeat:Connect(function(dt)
 			P
 		)
 		local vy = BoatPhysics.tangentVertical(normal.X, normal.Y, normal.Z, vx, vz)
-		hull.AssemblyLinearVelocity = Vector3.new(vx, vy, vz)
+		-- Muelle hacia la altura de flotación: la velocidad vertical corrige el error de altura.
+		local height = (hull.Position - hit.Position):Dot(normal)
+		local lift = math.clamp((P.HoverHeight - height) * P.HoverStiffness, -P.HoverMaxSpeed, P.HoverMaxSpeed)
+		hull.AssemblyLinearVelocity = Vector3.new(vx, vy, vz) + normal * lift
 		hull.AssemblyAngularVelocity = curUp * newYaw
+		lastGround = CFrame.new(hit.Position + normal * P.HoverHeight) * (cf - cf.Position)
+		airTime = 0
+	else
+		-- En el aire cae con la gravedad normal; si tarda demasiado (se salió del circuito), vuelve al
+		-- último punto del suelo.
+		airTime += dt
+		if airTime > P.AirRecoverTime and lastGround then
+			hull.AssemblyLinearVelocity = Vector3.zero
+			hull.AssemblyAngularVelocity = Vector3.zero
+			hull.CFrame = lastGround + Vector3.new(0, 2, 0)
+			airTime = 0
+		end
 	end
 
 	-- Los choques no deben volcar el bote: se mantiene alineado con el suelo.

@@ -17,7 +17,7 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "299d66e73cc61ff3d859a0b0b106d2ae3e450a796cc2511d4bd8da87b0445104"
+      "sha256": "a788f923cea28328814c9a739aceff24aa491125d518c57721af15cc1947c8a5"
     },
     {
       "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
@@ -32,12 +32,12 @@
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "bd81f95340cc4f75237bc3151e1eb98190654225d9360371e64357877aaa50bf"
+      "sha256": "02b177ce72b68a3281b63522d47c7ce53a74669c4546150eeef976583be7d067"
     },
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "87554b326ec46da9e2e9b34f12105ced2bbbdcff69bf5ada87171aff4785da26"
+      "sha256": "aecb1ff7f3c8901fedbef662008f426897eb5996d3be444a0bad9f800dd862e2"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
@@ -52,7 +52,7 @@
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "304a7e72cb9a3d439e466e52048c099e1912a3829c65caeae9abd36d21898c56"
+      "sha256": "0c56f5ca8e6066a4a9cdabd06188bc47ccf1821b6fec0105d6bfe45c888cf5d0"
     },
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/SnowClient/init.client.luau",

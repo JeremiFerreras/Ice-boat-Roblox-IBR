@@ -144,3 +144,28 @@ local function climb(boostAmount)
 	return vx
 end
 check("subiendo 10 s a 10° el bote sigue avanzando con y sin turbo", climb(0) > 15 and climb(1) > climb(0))
+
+-- Subir la rampa más empinada del circuito (~11°) NO exige ir a tope: desde casi parado, con empuje
+-- normal y sin turbo, el bote avanza y va ganando velocidad.
+do
+	local steep = math.rad(11)
+	local nx, ny = -math.sin(steep), math.cos(steep)
+	local vx, vz, rate = 5, 0, 0
+	local minSpeed = math.huge
+	for _ = 1, 60 * 12 do
+		local ax, az = BoatPhysics.slopeAcceleration(nx, ny, 0, 196.2, P.SlopeGravity)
+		vx, vz, rate = BoatPhysics.step(vx + ax * DT, vz + az * DT, rate, 1, 0, 1, 0, false, 0, DT, P)
+		minSpeed = math.min(minSpeed, vx)
+	end
+	check("desde casi parado sube la rampa de 11° sin turbo y sin retroceder", minSpeed >= 5 and vx > 25)
+
+	local standing = 0
+	local sx = 0
+	for _ = 1, 60 * 3 do
+		local ax = BoatPhysics.slopeAcceleration(nx, ny, 0, 196.2, P.SlopeGravity)
+		sx = BoatPhysics.step(sx + ax * DT, 0, 0, 1, 0, 1, 0, false, 0, DT, P)
+		standing = sx
+	end
+	check("parado en la rampa, al acelerar arranca hacia arriba", standing > 10)
+	print(string.format("info: velocidad subiendo 12 s a 11° desde 5 studs/s: %.1f", vx))
+end
