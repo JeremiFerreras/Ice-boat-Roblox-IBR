@@ -1,0 +1,148 @@
+-- Trazado del circuito (puro, sin servicios de Roblox): se prueba con
+-- `luau tests/luau/run-track-layout-tests.luau`.
+--
+-- El circuito es una lista de sectores (rectas y arcos) que se recorren como una tortuga:
+-- cada sector sigue donde acabó el anterior, y el último arco (sin `angle`) cierra la vuelta.
+--
+-- Criterios de diseño ("que se vea y se sienta bien, pero sin ser fácil"):
+--  * Cada curva se ve venir: antes hay una recta larga y despejada, nunca una cresta ciega.
+--  * Radio constante dentro de cada curva (sin curvas que se cierran a mitad); las curvas
+--    rápidas son amplias y las lentas, anchas, para que se pueda corregir.
+--  * Las pendientes cambian suave (cada sector sube o baja con arranque y final suaves), así que
+--    las crestas y los valles no lanzan el bote ni lo clavan; las subidas y bajadas no pasan de ~11°.
+--  * Las esses tienen recta entre las dos curvas (ritmo), sin zigzags pequeños sin sentido.
+--  * Lo difícil es de verdad: la horquilla al final de una bajada larga (hay que frenar), la
+--    curva rápida donde el turbo no cabe, el tramo estrecho y el carrusel largo en bajada.
+-- Unidades: studs. Ángulo positivo = giro a la derecha; `rise` es lo que sube (+) o baja (-)
+-- el sector, repartido con arranque y final suaves.
+
+local TrackLayout = {}
+
+TrackLayout.Step = 5 -- separación entre muestras (studs)
+TrackLayout.WidthBlend = 120 -- longitud en la que el ancho cambia al entrar a un sector
+
+TrackLayout.Sectors = {
+	{ name = "Salida", kind = "straight", length = 463.3, width = 64 },
+	{ name = "Barrido 1", kind = "arc", radius = 170, angle = 102.4, width = 60 },
+	{ name = "Respiro", kind = "straight", length = 110, width = 60 },
+	{ name = "Esse izquierda", kind = "arc", radius = 120, angle = -45, width = 56 },
+	{ name = "Enlace", kind = "straight", length = 70, width = 56 },
+	{ name = "Esse derecha", kind = "arc", radius = 130, angle = 40.3, width = 56 },
+	{ name = "Descenso", kind = "straight", length = 380, rise = -48, width = 64 },
+	{ name = "Horquilla", kind = "arc", radius = 52, angle = 180, width = 78 },
+	{ name = "Subida", kind = "straight", length = 360, rise = 46, width = 64 },
+	{ name = "Cima", kind = "arc", radius = 110, angle = -64.7, width = 58 },
+	{ name = "Estrecho", kind = "straight", length = 260, width = 40 },
+	{ name = "Carrusel", kind = "arc", radius = 95, angle = -123.4, rise = -10, width = 56 },
+	{ name = "Loma", kind = "straight", length = 220, rise = 12, width = 56 },
+	{ name = "Barrido 2", kind = "arc", radius = 140, angle = 110.1, width = 60 },
+	{ name = "Recta 2", kind = "straight", length = 126.9, width = 60 },
+	{ name = "Codo", kind = "arc", radius = 100, angle = 83.7, width = 56 },
+	{ name = "Colina subida", kind = "straight", length = 263.15, rise = 10, width = 60 },
+	{ name = "Colina bajada", kind = "straight", length = 263.15, rise = -10, width = 60 },
+	{ name = "Giro final", kind = "arc", radius = 90, width = 60 }, -- sin ángulo: cierra la vuelta
+}
+
+local function smoothstep(t: number): number
+	return t * t * (3 - 2 * t)
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- Devuelve { samples, length, closure }.
+--   samples[i] = { x, y, z, dx, dz, width, s, sector, curvature, slope }
+--     (dx, dz) rumbo unitario en el plano, curvature = 1/radio con signo (+ derecha), slope = dy/ds
+function TrackLayout.generate(sectors)
+	sectors = sectors or TrackLayout.Sectors
+
+	local turned = 0
+	for _, sector in sectors do
+		if sector.kind == "arc" and sector.angle then
+			turned += sector.angle
+		end
+	end
+
+	local samples = {}
+	local x, z, y, theta, s = 0, 0, 0, 0, 0
+	local prevWidth = sectors[#sectors].width
+
+	for index, sector in sectors do
+		local angle = sector.angle or (360 - turned)
+		local length = if sector.kind == "straight" then sector.length else math.abs(math.rad(angle)) * sector.radius
+		local count = math.max(1, math.ceil(length / TrackLayout.Step))
+		local step = length / count
+		local rise = sector.rise or 0
+		local blend = math.min(TrackLayout.WidthBlend, length)
+		local curvature = if sector.kind == "arc" then math.sign(angle) / sector.radius else 0
+		local dtheta = if sector.kind == "arc" then math.rad(angle) / count else 0
+
+		for i = 0, count - 1 do
+			local t = i / count
+			local width = lerp(prevWidth, sector.width, smoothstep(math.min(i * step / blend, 1)))
+			local slope = if length > 0 then rise * 6 * t * (1 - t) / length else 0
+			table.insert(samples, {
+				x = x,
+				y = y + rise * smoothstep(t),
+				z = z,
+				dx = math.cos(theta),
+				dz = math.sin(theta),
+				width = width,
+				s = s + i * step,
+				sector = index,
+				curvature = curvature,
+				slope = slope,
+			})
+			if sector.kind == "straight" then
+				x += math.cos(theta) * step
+				z += math.sin(theta) * step
+			else
+				local chord = 2 * sector.radius * math.sin(math.abs(dtheta) / 2)
+				x += math.cos(theta + dtheta / 2) * chord
+				z += math.sin(theta + dtheta / 2) * chord
+				theta += dtheta
+			end
+		end
+		y += rise
+		s += length
+		prevWidth = sector.width
+	end
+
+	return { samples = samples, length = s, closure = math.sqrt(x * x + z * z), closureHeight = y }
+end
+
+-- Muestra a distancia `distance` desde la salida (interpolada entre vecinas).
+function TrackLayout.frameAt(layout, distance: number)
+	local samples = layout.samples
+	local index = math.clamp(math.floor(distance / TrackLayout.Step) + 1, 1, #samples)
+	local a = samples[index]
+	local b = samples[index % #samples + 1]
+	local span = if b.s > a.s then b.s - a.s else layout.length - a.s
+	local t = math.clamp((distance - a.s) / span, 0, 1)
+	return {
+		x = lerp(a.x, b.x, t),
+		y = lerp(a.y, b.y, t),
+		z = lerp(a.z, b.z, t),
+		dx = a.dx,
+		dz = a.dz,
+		width = lerp(a.width, b.width, t),
+	}
+end
+
+-- Distancia desde la salida hasta el inicio de un sector por nombre.
+function TrackLayout.sectorStart(layout, name: string): number?
+	local names = {}
+	for i, sector in TrackLayout.Sectors do
+		names[sector.name] = i
+	end
+	local index = names[name]
+	for _, sample in layout.samples do
+		if sample.sector == index then
+			return sample.s
+		end
+	end
+	return nil
+end
+
+return TrackLayout

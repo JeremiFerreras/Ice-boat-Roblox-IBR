@@ -1,9 +1,9 @@
 {
-  "instances": 14,
+  "instances": 15,
   "classes": {
     "Folder": 1,
     "LocalScript": 1,
-    "ModuleScript": 4,
+    "ModuleScript": 5,
     "ReplicatedStorage": 1,
     "Script": 1,
     "ServerScriptService": 1,
@@ -17,12 +17,17 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "65c25c788d5ebb4e7a51ad401298f9b3b5a0f585bdd8d4988dfe98f7afd70ea6"
+      "sha256": "299d66e73cc61ff3d859a0b0b106d2ae3e450a796cc2511d4bd8da87b0445104"
     },
     {
       "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
       "className": "ModuleScript",
-      "sha256": "2406480e6a17051056ceed0e201def1612c20a9704c4a43c4bfb2d8dbc9cb452"
+      "sha256": "0763033917c83e9d78031b1ba669e945a3c95f838869be4627c7c5729e858635"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/TrackLayout/init.luau",
+      "className": "ModuleScript",
+      "sha256": "2eab0a6e15fb7cfe17db25b3022e704bfb85f9c29c01b227c6e3ee9e8d60339b"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
@@ -32,7 +37,7 @@
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "2262d5b023a7e2580d945c0a2928ae791518ecb9f8be8e8a2a659b53edd94322"
+      "sha256": "6c823b785bc988c37e9176dbc91e5480352c71b10304d5fe6ea7e748b948d501"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
@@ -42,7 +47,7 @@
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "988d74aeb5fcc57716fdefc021bcd4354537cc40bda69660fdadf55c1a3312c1"
+      "sha256": "304a7e72cb9a3d439e466e52048c099e1912a3829c65caeae9abd36d21898c56"
     }
   ],
   "referents": {
@@ -51,6 +56,7 @@
     "RBX2": "src/ReplicatedStorage/Shared",
     "RBX3": "src/ReplicatedStorage/Shared/Config",
     "RBX10": "src/ReplicatedStorage/Shared/BoatPhysics",
+    "RBX14": "src/ReplicatedStorage/Shared/TrackLayout",
     "RBX4": "src/ServerScriptService",
     "RBX5": "src/ServerScriptService/Main",
     "RBX11": "src/ServerScriptService/TrackBuilder",

@@ -1,26 +1,24 @@
--- Construye la pista de hielo: suelo de hielo (sin fricción), muros rebotantes y la parrilla de salida.
--- Dos rectángulos redondeados (exterior e interior) dejan un circuito cerrado de 90 studs de ancho.
+-- Construye el circuito de hielo a partir de TrackLayout: suelo en tramos inclinados, muros
+-- rebotantes a ambos lados, marcas de frenado antes de la horquilla y la parrilla de salida.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local TrackLayout = require(ReplicatedStorage.Shared.TrackLayout)
+
 local TrackBuilder = {}
 
-local OUTER = { w = 420, d = 300, r = 110 }
-local INNER = { w = 240, d = 120, r = 20 }
-local WALL_HEIGHT = 10
+local WALL_HEIGHT = 14
 local WALL_THICKNESS = 3
-local CORNER_SEGMENTS = 10
-local START_X = 0
+local FLOOR_THICKNESS = 3
+local START_DISTANCE = 250 -- línea de salida, en studs desde el inicio del primer sector
+local GRID_ROWS = 4
+local GRID_SPACING = 18
+local GRID_OFFSET = 16
+local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas rojas y blancas
 
-local function roundedRect(w: number, d: number, r: number)
-	local points = {}
-	local hw, hd = w / 2 - r, d / 2 - r
-	local corners = { { hw, hd, 0 }, { -hw, hd, 90 }, { -hw, -hd, 180 }, { hw, -hd, 270 } }
-	for _, corner in corners do
-		for i = 0, CORNER_SEGMENTS do
-			local a = math.rad(corner[3] + 90 * i / CORNER_SEGMENTS)
-			table.insert(points, Vector3.new(corner[1] + r * math.cos(a), 0, corner[2] + r * math.sin(a)))
-		end
-	end
-	return points
-end
+local ICE = Color3.fromRGB(165, 215, 245)
+local WALL = Color3.fromRGB(215, 235, 250)
+local RED = Color3.fromRGB(215, 60, 60)
+local WHITE = Color3.fromRGB(250, 250, 250)
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
 	local part = Instance.new("Part")
@@ -35,69 +33,136 @@ local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color
 	return part
 end
 
+local function point(sample): Vector3
+	return Vector3.new(sample.x, sample.y, sample.z)
+end
+
+-- Lado derecho del rumbo (+1) o izquierdo (-1) como vector horizontal.
+local function sideVector(sample, side: number): Vector3
+	return Vector3.new(-sample.dz, 0, sample.dx) * side
+end
+
+-- Giro entre dos muestras consecutivas (rad), para solapar las piezas en las curvas.
+local function turnBetween(a, b): number
+	local dot = math.clamp(a.dx * b.dx + a.dz * b.dz, -1, 1)
+	return math.acos(dot)
+end
+
 function TrackBuilder.build(boatConfig)
+	local layout = TrackLayout.generate()
+	local samples = layout.samples
+	local count = #samples
+
 	local folder = Instance.new("Folder")
 	folder.Name = "Track"
-
-	-- Sin fricción y con rebote: la elasticidad pesa mucho para que mande sobre la del bote.
-	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 1)
-	local wallProps = PhysicalProperties.new(1, 0, boatConfig.Bounciness, 1, 100)
-
-	local floor = newPart(
-		"Ice",
-		Vector3.new(OUTER.w + 80, 4, OUTER.d + 80),
-		CFrame.new(0, -2, 0),
-		Color3.fromRGB(165, 215, 245),
-		folder
-	)
-	floor.Material = Enum.Material.Ice
-	floor.CustomPhysicalProperties = iceProps
-
+	local floors = Instance.new("Folder")
+	floors.Name = "Floor" -- el cliente lanza rayos solo contra esta carpeta para medir la pendiente
+	floors.Parent = folder
 	local walls = Instance.new("Folder")
 	walls.Name = "Walls"
 	walls.Parent = folder
-	for _, shape in { OUTER, INNER } do
-		local points = roundedRect(shape.w, shape.d, shape.r)
-		for i, a in points do
-			local b = points[i % #points + 1]
-			local length = (b - a).Magnitude
-			if length > 0.01 then
-				local mid = (a + b) / 2 + Vector3.new(0, WALL_HEIGHT / 2, 0)
-				local wall = newPart(
-					"Wall",
-					Vector3.new(WALL_THICKNESS, WALL_HEIGHT, length + 0.6),
-					CFrame.lookAt(mid, mid + (b - a)),
-					Color3.fromRGB(215, 235, 250),
-					walls
+	local marks = Instance.new("Folder")
+	marks.Name = "Marks"
+	marks.Parent = folder
+
+	-- Sin fricción. La elasticidad del suelo pesa mucho para que el bote no rebote al caer o al cambiar
+	-- de pendiente; las paredes sí rebotan.
+	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 400)
+	local wallProps = PhysicalProperties.new(1, 0, boatConfig.Bounciness, 1, 100)
+
+	local minY, minX, maxX, minZ, maxZ = math.huge, math.huge, -math.huge, math.huge, -math.huge
+
+	for i, a in samples do
+		local b = samples[i % count + 1]
+		local pa, pb = point(a), point(b)
+		local direction = (pb - pa).Unit
+		local length = (pb - pa).Magnitude
+		local overlap = 0.5 + a.width / 2 * math.tan(turnBetween(a, b) / 2 + 0.001)
+		minY = math.min(minY, a.y)
+		minX, maxX = math.min(minX, a.x), math.max(maxX, a.x)
+		minZ, maxZ = math.min(minZ, a.z), math.max(maxZ, a.z)
+
+		-- Suelo: la cara superior pasa por la línea central del trazado.
+		local mid = (pa + pb) / 2
+		local aim = CFrame.lookAt(mid, mid + direction)
+		local floor = newPart(
+			"Ice",
+			Vector3.new((a.width + b.width) / 2 + WALL_THICKNESS, FLOOR_THICKNESS, length + overlap * 2),
+			aim * CFrame.new(0, -FLOOR_THICKNESS / 2, 0),
+			ICE,
+			floors
+		)
+		floor.Material = Enum.Material.Ice
+		floor.CustomPhysicalProperties = iceProps
+
+		-- Muros a ambos lados, con rayas en el lado exterior de las curvas cerradas.
+		for _, side in { -1, 1 } do
+			local ea = pa + sideVector(a, side) * (a.width / 2 + WALL_THICKNESS / 2)
+			local eb = pb + sideVector(b, side) * (b.width / 2 + WALL_THICKNESS / 2)
+			local wallMid = (ea + eb) / 2 + Vector3.new(0, WALL_HEIGHT / 2 - 1, 0)
+			local color = WALL
+			if a.curvature ~= 0 and 1 / math.abs(a.curvature) <= STRIPE_RADIUS_LIMIT then
+				local outer = if a.curvature > 0 then -1 else 1
+				if side == outer then
+					color = if math.floor(i / 3) % 2 == 0 then RED else WHITE
+				end
+			end
+			local wall = newPart(
+				"Wall",
+				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, (eb - ea).Magnitude + WALL_THICKNESS),
+				CFrame.lookAt(wallMid, wallMid + (eb - ea)),
+				color,
+				walls
+			)
+			wall.Material = Enum.Material.SmoothPlastic
+			wall.CustomPhysicalProperties = wallProps
+		end
+	end
+
+	-- Marcas de frenado antes de la horquilla: 1, 2 y 3 franjas rojas a 150, 100 y 50 studs.
+	local hairpinStart = TrackLayout.sectorStart(layout, "Horquilla")
+	if hairpinStart then
+		for stripes, before in { [1] = 150, [2] = 100, [3] = 50 } do
+			for k = 0, stripes - 1 do
+				local frame = TrackLayout.frameAt(layout, hairpinStart - before + k * 5)
+				local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
+				local mark = newPart(
+					"BrakeMark",
+					Vector3.new(frame.width, 0.1, 2),
+					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
+					RED,
+					marks
 				)
-				wall.Material = Enum.Material.SmoothPlastic
-				wall.CustomPhysicalProperties = wallProps
+				mark.CanCollide = false
+				mark.CanQuery = false
 			end
 		end
 	end
 
-	-- Corredor de salida: la mitad del circuito en z positivo. Los botes miran a +X.
-	local laneZ = (OUTER.d / 2 + INNER.d / 2) / 2
-	local corridorWidth = (OUTER.d - INNER.d) / 2
+	-- Línea de salida y parrilla de 8 puestos (2 columnas x 4 filas) detrás de ella.
+	local startFrame = TrackLayout.frameAt(layout, START_DISTANCE)
+	local startAt = Vector3.new(startFrame.x, startFrame.y + 0.06, startFrame.z)
 	local line = newPart(
 		"StartLine",
-		Vector3.new(3, 0.1, corridorWidth - WALL_THICKNESS),
-		CFrame.new(START_X, 0.05, laneZ),
+		Vector3.new(startFrame.width - WALL_THICKNESS, 0.1, 3),
+		CFrame.lookAt(startAt, startAt + Vector3.new(startFrame.dx, 0, startFrame.dz)),
 		Color3.fromRGB(30, 30, 30),
-		folder
+		marks
 	)
 	line.CanCollide = false
+	line.CanQuery = false
 
-	-- Parrilla de 8 puestos: 2 columnas x 4 filas detrás de la línea.
 	local slots = {}
-	for row = 0, 3 do
-		for col = -1, 1, 2 do
-			local pos = Vector3.new(START_X - 22 - row * 18, 0, laneZ + col * 16)
-			table.insert(slots, CFrame.lookAt(pos, pos + Vector3.xAxis))
+	for row = 0, GRID_ROWS - 1 do
+		local frame = TrackLayout.frameAt(layout, START_DISTANCE - 25 - row * GRID_SPACING)
+		local forward = Vector3.new(frame.dx, 0, frame.dz)
+		local right = Vector3.new(-frame.dz, 0, frame.dx)
+		for _, column in { -1, 1 } do
+			local position = Vector3.new(frame.x, frame.y, frame.z) + right * column * GRID_OFFSET
+			table.insert(slots, CFrame.lookAt(position, position + forward))
 		end
 	end
 
-	-- Punto de aparición del motor: el servidor igualmente coloca a cada jugador dentro de su bote.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
@@ -108,8 +173,18 @@ function TrackBuilder.build(boatConfig)
 	spawn.CFrame = CFrame.new(slots[1].Position + Vector3.new(0, 0.5, 0))
 	spawn.Parent = folder
 
+	-- Nieve de fondo muy por debajo del circuito: referencia visual y red de seguridad.
+	local snow = newPart(
+		"Snow",
+		Vector3.new(maxX - minX + 1600, 4, maxZ - minZ + 1600),
+		CFrame.new((minX + maxX) / 2, minY - 60, (minZ + maxZ) / 2),
+		Color3.fromRGB(240, 245, 250),
+		folder
+	)
+	snow.Material = Enum.Material.Snow
+
 	folder.Parent = workspace
-	return { Folder = folder, Slots = slots }
+	return { Folder = folder, Slots = slots, Layout = layout }
 end
 
 return TrackBuilder

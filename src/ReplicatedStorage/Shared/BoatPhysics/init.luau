@@ -37,6 +37,21 @@ function BoatPhysics.topSpeed(p, boost: number?): number
 	return accel / (accel / reference + p.RollingDrag)
 end
 
+-- Aceleración horizontal que produce la gravedad al rodar sobre una pendiente de normal (nx, ny, nz).
+-- Sin fricción, el bote sube frenándose y baja acelerando; `factor` suaviza el efecto (1 = gravedad real).
+function BoatPhysics.slopeAcceleration(nx: number, ny: number, nz: number, gravity: number, factor: number)
+	local g = gravity * factor
+	return g * nx * ny, g * nz * ny
+end
+
+-- Componente vertical que hace tangente al suelo una velocidad horizontal (vx, vz).
+function BoatPhysics.tangentVertical(nx: number, ny: number, nz: number, vx: number, vz: number): number
+	if ny < 0.2 then
+		return 0
+	end
+	return -(nx * vx + nz * vz) / ny
+end
+
 -- Un paso de simulación.
 --   vx, vz     velocidad horizontal actual del bote
 --   yawRate    velocidad de giro actual (rad/s, positivo = antihorario visto desde arriba)

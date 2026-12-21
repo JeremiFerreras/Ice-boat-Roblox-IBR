@@ -64,6 +64,26 @@ local function getHull(): BasePart?
 	return nil
 end
 
+-- Inclinación del bote: sigue la pendiente del suelo (suavizada) y vuelve a la vertical en el aire.
+local curUp = Vector3.yAxis
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Normal del suelo bajo el bote, o nil si está en el aire.
+local function groundNormal(hull: BasePart): Vector3?
+	local track = workspace:FindFirstChild("Track")
+	local floor = track and track:FindFirstChild("Floor")
+	if not floor then
+		return nil
+	end
+	rayParams.FilterDescendantsInstances = { floor }
+	local result = workspace:Raycast(hull.Position + curUp * 2, -curUp * P.GroundRayLength, rayParams)
+	if result and result.Distance < P.GroundMaxDistance then
+		return result.Normal
+	end
+	return nil
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local hull = getHull()
 	if not hull then
@@ -72,35 +92,52 @@ RunService.Heartbeat:Connect(function(dt)
 	dt = math.min(dt, 1 / 20)
 
 	local cf = hull.CFrame
+	local normal = groundNormal(hull)
+	local targetUp = normal or Vector3.yAxis
+	curUp = curUp:Lerp(targetUp, 1 - math.exp(-(if normal then P.AlignRate else 2) * dt)).Unit
+
+	-- Rumbo: el morro proyectado sobre el plano del suelo.
 	local look = cf.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
+	local heading = look - curUp * look:Dot(curUp)
+	if heading.Magnitude < 0.01 then
+		return
+	end
+	heading = heading.Unit
+	local flat = Vector3.new(heading.X, 0, heading.Z)
 	if flat.Magnitude < 0.01 then
 		return
 	end
 	flat = flat.Unit
 
 	local velocity = hull.AssemblyLinearVelocity
+	local yawRate = hull.AssemblyAngularVelocity:Dot(curUp)
 	local throttle, steer = readInput()
 	boost += ((readBoost() and 1 or 0) - boost) * (1 - math.exp(-P.BoostBlendRate * dt))
-	local vx, vz, yawRate = BoatPhysics.step(
-		velocity.X,
-		velocity.Z,
-		hull.AssemblyAngularVelocity.Y,
-		flat.X,
-		flat.Z,
-		throttle,
-		steer,
-		braking,
-		boost,
-		dt,
-		P
-	)
-	hull.AssemblyLinearVelocity = Vector3.new(vx, velocity.Y, vz)
-	hull.AssemblyAngularVelocity = Vector3.new(0, yawRate, 0)
 
-	-- Los choques no deben volcar el bote: se mantiene siempre derecho.
-	if cf.UpVector.Y < 0.9995 then
-		hull.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, math.atan2(-flat.X, -flat.Z), 0)
+	if normal then
+		-- En el suelo: la gravedad en la rampa acelera o frena, y el resto lo hace BoatPhysics.
+		local ax, az = BoatPhysics.slopeAcceleration(normal.X, normal.Y, normal.Z, workspace.Gravity, P.SlopeGravity)
+		local vx, vz, newYaw = BoatPhysics.step(
+			velocity.X + ax * dt,
+			velocity.Z + az * dt,
+			yawRate,
+			flat.X,
+			flat.Z,
+			throttle,
+			steer,
+			braking,
+			boost,
+			dt,
+			P
+		)
+		local vy = BoatPhysics.tangentVertical(normal.X, normal.Y, normal.Z, vx, vz)
+		hull.AssemblyLinearVelocity = Vector3.new(vx, vy, vz)
+		hull.AssemblyAngularVelocity = curUp * newYaw
+	end
+
+	-- Los choques no deben volcar el bote: se mantiene alineado con el suelo.
+	if cf.UpVector:Dot(curUp) < 0.99995 then
+		hull.CFrame = CFrame.fromMatrix(cf.Position, heading:Cross(curUp), curUp, -heading)
 	end
 end)
 

@@ -121,3 +121,26 @@ check("con turbo el derrape dura más (menos agarre lateral)", lateralRetained(1
 local driftNormal, driftBoost = lateralRetained(0), lateralRetained(1)
 print(string.format("info: deriva normal %.2f, turbo %.2f, retiene normal %.2f, turbo %.2f;", driftNormal, driftBoost, retainedAfterRelease(0), retainedAfterRelease(1)))
 print(string.format("info: top normal %.1f, top turbo %.1f, giro normal %.2f, giro turbo %.2f", top, boostTop, normalTurn.rate, boostTurn.rate))
+
+-- Pendientes: sin fricción el bote frena al subir, acelera al bajar y no se mueve en plano.
+local flatAx, flatAz = BoatPhysics.slopeAcceleration(0, 1, 0, 196.2, P.SlopeGravity)
+check("en plano la gravedad no empuja", flatAx == 0 and flatAz == 0)
+local angle = math.rad(10)
+-- Rampa que sube hacia +X: la normal se inclina hacia -X.
+local upAx = BoatPhysics.slopeAcceleration(-math.sin(angle), math.cos(angle), 0, 196.2, P.SlopeGravity)
+check("subiendo una rampa de 10° frena (entre 5 y 12 studs/s²)", upAx < -5 and upAx > -12)
+local downAx = BoatPhysics.slopeAcceleration(math.sin(angle), math.cos(angle), 0, 196.2, P.SlopeGravity)
+check("bajando acelera lo mismo", math.abs(downAx + upAx) < 1e-9)
+local vy = BoatPhysics.tangentVertical(-math.sin(angle), math.cos(angle), 0, 50, 0)
+check("la velocidad se hace tangente a la rampa (sube ~tan 10°)", math.abs(vy - 50 * math.tan(angle)) < 0.01)
+
+-- Subir con empuje normal es más lento que con turbo; una subida larga no lo detiene.
+local function climb(boostAmount)
+	local vx, vz, rate = 40, 0, 0
+	for _ = 1, 60 * 10 do
+		local ax = BoatPhysics.slopeAcceleration(-math.sin(angle), math.cos(angle), 0, 196.2, P.SlopeGravity)
+		vx, vz, rate = BoatPhysics.step(vx + ax * DT, vz, rate, 1, 0, 1, 0, false, boostAmount, DT, P)
+	end
+	return vx
+end
+check("subiendo 10 s a 10° el bote sigue avanzando con y sin turbo", climb(0) > 15 and climb(1) > climb(0))
