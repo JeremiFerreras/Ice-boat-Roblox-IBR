@@ -8,6 +8,8 @@ local WALL_HEIGHT = 10
 local WALL_THICKNESS = 3
 local CORNER_SEGMENTS = 10
 local START_X = 0
+-- Reflejo del hielo: suave, no espejo (el resto lo da EnvironmentSpecularScale, ver Shared/Atmosphere).
+local ICE_REFLECTANCE = 0.06
 
 local function roundedRect(w: number, d: number, r: number)
 	local points = {}
@@ -51,6 +53,7 @@ function TrackBuilder.build(boatConfig)
 		folder
 	)
 	floor.Material = Enum.Material.Ice
+	floor.Reflectance = ICE_REFLECTANCE
 	floor.CustomPhysicalProperties = iceProps
 
 	local walls = Instance.new("Folder")

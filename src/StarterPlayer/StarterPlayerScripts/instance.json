@@ -21,10 +21,16 @@
     }
   ],
   "children": [
-    "StarterPlayer/StarterPlayerScripts/BoatClient"
+    "StarterPlayer/StarterPlayerScripts/BoatClient",
+    "StarterPlayer/StarterPlayerScripts/AtmosphereClient",
+    "StarterPlayer/StarterPlayerScripts/BoatEffects",
+    "StarterPlayer/StarterPlayerScripts/GraphicsMenu"
   ],
   "layout": [
     false,
+    true,
+    true,
+    true,
     true
   ]
 }

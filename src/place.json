@@ -9,9 +9,11 @@
     "ServerScriptService",
     "ServerStorage",
     "StarterGui",
-    "StarterPlayer"
+    "StarterPlayer",
+    "Lighting"
   ],
   "layout": [
+    true,
     true,
     true,
     true,

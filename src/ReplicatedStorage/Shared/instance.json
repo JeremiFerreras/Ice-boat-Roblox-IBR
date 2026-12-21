@@ -22,10 +22,12 @@
   ],
   "children": [
     "ReplicatedStorage/Shared/Config",
-    "ReplicatedStorage/Shared/BoatPhysics"
+    "ReplicatedStorage/Shared/BoatPhysics",
+    "ReplicatedStorage/Shared/Atmosphere"
   ],
   "layout": [
     false,
+    true,
     true,
     true
   ]

@@ -1,0 +1,35 @@
+{
+  "attributes": {
+    "class": "Lighting",
+    "referent": "RBX110"
+  },
+  "fields": [
+    {
+      "tag": "Properties",
+      "attributes": {},
+      "text": "\n\t\t\t",
+      "children": [
+        {
+          "tag": "string",
+          "attributes": {
+            "name": "Name"
+          },
+          "text": "Lighting",
+          "children": []
+        },
+        {
+          "tag": "token",
+          "attributes": {
+            "name": "Technology"
+          },
+          "text": "4",
+          "children": []
+        }
+      ]
+    }
+  ],
+  "children": [],
+  "layout": [
+    false
+  ]
+}

@@ -1,6 +1,8 @@
 -- Construye el bote de un jugador con el aspecto del bote blanco del video: casco blanco angular,
 -- costados inclinados, proa en punta y un respaldo alto con ranuras tras el asiento.
 -- Solo el casco y la proa colisionan; el resto es decoración sin masa.
+local CollectionService = game:GetService("CollectionService")
+
 local BoatBuilder = {}
 
 local WHITE = Color3.fromRGB(240, 240, 245)
@@ -59,6 +61,19 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	seat.CanCollide = false
 	seat.Massless = true
 	seat.Parent = model
+
+	-- Faro ligero. Nace apagado: AtmosphereClient lo enciende y gradúa según la hora y la calidad gráfica.
+	local headlight = Instance.new("SpotLight")
+	headlight.Name = "Headlight"
+	headlight.Face = Enum.NormalId.Front
+	headlight.Angle = 60
+	headlight.Range = 36
+	headlight.Brightness = 0
+	headlight.Color = Color3.fromRGB(255, 244, 225)
+	headlight.Shadows = false
+	headlight.Enabled = false
+	headlight.Parent = hull
+	CollectionService:AddTag(headlight, "BoatLight")
 
 	local welded = { bow, seat }
 	local function add(part: BasePart)
