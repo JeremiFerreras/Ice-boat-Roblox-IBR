@@ -69,7 +69,7 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	headlight.Angle = 60
 	headlight.Range = 36
 	headlight.Brightness = 0
-	headlight.Color = Color3.fromRGB(255, 244, 225)
+	headlight.Color = Color3.fromRGB(205, 235, 255)
 	headlight.Shadows = false
 	headlight.Enabled = false
 	headlight.Parent = hull

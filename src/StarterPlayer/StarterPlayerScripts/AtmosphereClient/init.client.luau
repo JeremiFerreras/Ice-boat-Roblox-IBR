@@ -37,12 +37,61 @@ local function ensure(className: string, name: string): any
 	return instance
 end
 
+-- Cielo propio: se quitan las texturas del cielo por defecto de Roblox. El color del cielo lo da
+-- Atmosphere (violeta y rosa), con un sol grande; sin estrellas porque solo hay día y atardecer.
 local sky = ensure("Sky", "Sky")
-sky.StarCount = 0 -- solo hay día y atardecer
+for _, face in { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" } do
+	sky[face] = ""
+end
+sky.StarCount = 0
+sky.SunAngularSize = 30
 local air = ensure("Atmosphere", "Atmosphere")
 local bloom = ensure("BloomEffect", "IceBloom")
 local grade = ensure("ColorCorrectionEffect", "IceColor")
 local rays = ensure("SunRaysEffect", "IceSunRays")
+
+-- Nubes de color (viven dentro de Terrain).
+local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+if not clouds then
+	clouds = Instance.new("Clouds")
+	clouds.Parent = workspace.Terrain
+end
+
+-- Destellos flotantes: un solo emisor dentro de una caja invisible que sigue a la cámara.
+-- Solo existe en esta máquina (no se replica) y se apaga en calidad baja.
+local sparkleBox = Instance.new("Part")
+sparkleBox.Name = "FantasySparkles"
+sparkleBox.Anchored = true
+sparkleBox.CanCollide = false
+sparkleBox.CanQuery = false
+sparkleBox.CanTouch = false
+sparkleBox.Transparency = 1
+sparkleBox.Size = Vector3.new(90, 34, 90)
+sparkleBox.Parent = workspace
+
+local sparkles = Instance.new("ParticleEmitter")
+sparkles.Name = "Sparkles"
+sparkles.Lifetime = NumberRange.new(5, 8)
+sparkles.Speed = NumberRange.new(0.5, 2)
+sparkles.SpreadAngle = Vector2.new(180, 180)
+sparkles.Acceleration = Vector3.new(0, 0.6, 0)
+sparkles.LightEmission = 1
+sparkles.LockedToPart = false
+sparkles.Rate = 0
+sparkles.Enabled = false
+sparkles.Size = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0),
+	NumberSequenceKeypoint.new(0.2, 0.45),
+	NumberSequenceKeypoint.new(1, 0),
+})
+sparkles.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.2, 0.25),
+	NumberSequenceKeypoint.new(0.8, 0.25),
+	NumberSequenceKeypoint.new(1, 1),
+})
+sparkles.Color = ColorSequence.new(Color3.fromRGB(170, 240, 255), Color3.fromRGB(255, 175, 235))
+sparkles.Parent = sparkleBox
 
 local function detectInfo()
 	local qualityLevel = 0
@@ -108,6 +157,10 @@ local function applyLook()
 	rays.Intensity = look.SunRays.Intensity
 	rays.Spread = look.SunRays.Spread
 
+	clouds.Cover = look.Clouds.Cover
+	clouds.Density = look.Clouds.Density
+	clouds.Color = color(look.Clouds.Color)
+
 	for _, light in CollectionService:GetTagged("BoatLight") do
 		applyLight(light)
 	end
@@ -123,6 +176,9 @@ local function refresh()
 	bloom.Enabled = tier.Bloom
 	grade.Enabled = tier.ColorCorrection
 	rays.Enabled = tier.SunRays
+	clouds.Enabled = tier.Clouds
+	sparkles.Rate = tier.SparkleRate
+	sparkles.Enabled = tier.SparkleRate > 0
 
 	look = Atmosphere.evaluate(Atmosphere.blendFactor(workspace:GetServerTimeNow()))
 	applyLook()
@@ -143,6 +199,13 @@ local windowTime = 0
 local windowFrames = 0
 
 RunService.Heartbeat:Connect(function(dt)
+	if sparkles.Enabled then
+		local camera = workspace.CurrentCamera
+		if camera then
+			sparkleBox.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 8, 0))
+		end
+	end
+
 	local w = Atmosphere.blendFactor(workspace:GetServerTimeNow())
 	if math.abs(w - lastBlend) >= tier.BlendStep then
 		lastBlend = w

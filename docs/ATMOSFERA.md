@@ -1,5 +1,7 @@
 # Aspecto visual (luz, cielo y efectos)
 
+Estilo: **fantasía** (pasteles lavanda y aqua de día; rosa y violeta mágicos al atardecer, con nubes de color y destellos flotantes).
+
 Roblox no permite shaders propios (GLSL/HLSL). El aspecto se consigue con lo que el motor ya trae:
 iluminación `Future`, `Atmosphere`, `Sky`, efectos de pantalla, luces locales y partículas.
 
@@ -21,6 +23,8 @@ iluminación `Future`, `Atmosphere`, `Sky`, efectos de pantalla, luces locales y
   mismos campos y todos numéricos (una prueba lo comprueba). Los colores son `{ r, g, b }` de 0 a 255.
 - **Duración del ciclo:** `Atmosphere.CycleSeconds` (480 s: día, atardecer y vuelta al día).
 - **Reflejos del hielo:** `EnvironmentSpecularScale` en cada vista (más alto = más brillo) y `ICE_REFLECTANCE` en `TrackBuilder`.
+- **Cielo:** `AtmosphereClient` quita las texturas del cielo por defecto; el color sale de `Atmosphere.Color` y `Decay`, y las nubes de `Clouds`. El tamaño del sol es `SunAngularSize`.
+- **Destellos:** `SparkleRate` por nivel (0 en bajo).
 - **Qué incluye cada nivel:** `Atmosphere.Tiers`. Con `Shadows = false` en bajo se ahorra lo más caro.
 - **FPS que disparan la bajada automática:** `Atmosphere.MinFps`.
 
@@ -32,6 +36,8 @@ iluminación `Future`, `Atmosphere`, `Sky`, efectos de pantalla, luces locales y
 - Las estelas y los faros se calculan en el cliente. Los faros no proyectan sombras.
 
 ## Pendiente de ver en Studio
+
+Sin texturas de cielo, Roblox debería mostrar solo el degradado de `Atmosphere`; si en Studio sale negro, hay que darle al `Sky` texturas propias (hace falta subirlas a Roblox: no puedo hacerlo desde aquí).
 
 Los valores iniciales son una primera propuesta, elegidos sin ver el resultado. Hay que mirarlos en el juego
 (PC y móvil) y ajustarlos. El ajuste del botón de gráficos no se guarda entre sesiones (haría falta un DataStore).
