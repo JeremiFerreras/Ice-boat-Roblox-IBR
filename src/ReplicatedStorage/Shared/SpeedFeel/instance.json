@@ -1,20 +1,20 @@
 {
   "attributes": {
-    "class": "LocalScript",
-    "referent": "RBX104"
+    "class": "ModuleScript",
+    "referent": "RBX120"
   },
   "fields": [
     {
       "tag": "Properties",
       "attributes": {},
-      "text": "\n\t\t\t\t\t",
+      "text": "\n\t\t\t\t",
       "children": [
         {
           "tag": "string",
           "attributes": {
             "name": "Name"
           },
-          "text": "GraphicsMenu",
+          "text": "SpeedFeel",
           "children": []
         },
         {
@@ -24,7 +24,7 @@
           },
           "text": null,
           "children": [],
-          "sourceFile": "init.client.luau"
+          "sourceFile": "init.luau"
         }
       ]
     }

@@ -13,7 +13,7 @@ de trabajo (extraer, editar, probar, construir).
 | `tools/place.py` | `export` / `build` / `verify` entre `.rbxlx` y `src/`. |
 | `tools/rbxl-convert/` | Conversor `.rbxl` (binario) a `.rbxlx` (XML), en Rust. |
 | `tools/seal.py` | Huellas SHA-256 de archivos que no deben cambiar sin querer. |
-| `docs/ATMOSFERA.md` | Aspecto visual: luz, cielo, ciclo día/atardecer, calidad gráfica y estelas. |
+| `docs/ATMOSFERA.md` | Aspecto visual: luz, ciclo día/atardecer, viñeteado de velocidad y marcas de derrape. |
 | `docs/inventory.json` | Lo genera `export`: instancias, clases y scripts. No editar a mano. |
 | `build/` | Salida de `build`. Está en `.gitignore`. |
 

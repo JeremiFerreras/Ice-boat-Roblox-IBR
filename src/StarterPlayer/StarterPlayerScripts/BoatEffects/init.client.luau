@@ -1,34 +1,24 @@
--- Cliente: estelas sobre el hielo cuando un bote derrapa (el propio y los de los demás).
+-- Cliente: marcas de derrape sobre el hielo (el propio bote y los de los demás).
 --
--- Se crean en el cliente y se calculan con la velocidad replicada del casco, así que no cuestan nada
--- al servidor ni al tráfico de red. La duración de la estela depende del nivel gráfico
--- (AtmosphereClient publica el atributo GraphicsTier).
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-- Son cintas planas (Trail) que se quedan un par de segundos en el hielo y se desvanecen, como
+-- arañazos. Se crean en el cliente y se calculan con la velocidad replicada del casco, así que no
+-- cuestan nada al servidor ni al tráfico de red. Son iguales para todos los jugadores.
 local RunService = game:GetService("RunService")
-
-local Atmosphere = require(ReplicatedStorage.Shared.Atmosphere)
-
-local player = Players.LocalPlayer
 
 -- Derrape: velocidad lateral respecto al casco. Histéresis para que la estela no parpadee.
 local SLIDE_ON = 7 -- studs/s de velocidad lateral para empezar la estela
 local SLIDE_OFF = 4
 local MIN_SPEED = 12 -- studs/s: parado o casi parado no hay estela
 
-local TRAIL_COLOR = ColorSequence.new(Color3.fromRGB(235, 248, 255), Color3.fromRGB(190, 225, 245))
+local MARK_SECONDS = 2.2 -- cuánto tarda en desvanecerse una marca
+local TRAIL_COLOR = ColorSequence.new(Color3.fromRGB(225, 240, 252), Color3.fromRGB(175, 205, 230))
 local TRAIL_ALPHA = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.35),
+	NumberSequenceKeypoint.new(0, 0.5),
 	NumberSequenceKeypoint.new(1, 1),
 })
 
 type Tracked = { hull: BasePart, trails: { Trail }, active: boolean }
 local tracked: { [Model]: Tracked } = {}
-
-local function lifetime(): number
-	local tier = Atmosphere.Tiers[player:GetAttribute("GraphicsTier")] or Atmosphere.Tiers.medium
-	return tier.TrailLifetime
-end
 
 local function addTrails(hull: BasePart): { Trail }
 	local trails = {}
@@ -36,11 +26,11 @@ local function addTrails(hull: BasePart): { Trail }
 		-- Dos puntos separados en horizontal: la estela es una cinta plana sobre el hielo.
 		local a = Instance.new("Attachment")
 		a.Name = "TrailA"
-		a.Position = Vector3.new(side * 2.3 - 0.3, -0.6, 3.9)
+		a.Position = Vector3.new(side * 2.3 - 0.3, -0.7, 3.9)
 		a.Parent = hull
 		local b = Instance.new("Attachment")
 		b.Name = "TrailB"
-		b.Position = Vector3.new(side * 2.3 + 0.3, -0.6, 3.9)
+		b.Position = Vector3.new(side * 2.3 + 0.3, -0.7, 3.9)
 		b.Parent = hull
 
 		local trail = Instance.new("Trail")
@@ -49,9 +39,9 @@ local function addTrails(hull: BasePart): { Trail }
 		trail.Attachment1 = b
 		trail.Color = TRAIL_COLOR
 		trail.Transparency = TRAIL_ALPHA
-		trail.Lifetime = lifetime()
+		trail.Lifetime = MARK_SECONDS
 		trail.MinLength = 0.2
-		trail.LightEmission = 0.15
+		trail.LightEmission = 0
 		trail.FaceCamera = false
 		trail.Enabled = false
 		trail.Parent = hull
@@ -81,15 +71,6 @@ end)
 for _, child in boats:GetChildren() do
 	task.spawn(track, child)
 end
-
-player:GetAttributeChangedSignal("GraphicsTier"):Connect(function()
-	local seconds = lifetime()
-	for _, boat in tracked do
-		for _, trail in boat.trails do
-			trail.Lifetime = seconds
-		end
-	end
-end)
 
 RunService.Heartbeat:Connect(function()
 	for _, boat in tracked do

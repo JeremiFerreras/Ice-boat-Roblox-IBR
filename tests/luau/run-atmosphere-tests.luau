@@ -1,4 +1,4 @@
--- Pruebas del aspecto visual (ciclo día/atardecer y niveles de calidad), sin Roblox.
+-- Pruebas del aspecto visual (ciclo día/atardecer), sin Roblox.
 --   luau tests/luau/run-atmosphere-tests.luau
 local Atmosphere = require("../../src/ReplicatedStorage/Shared/Atmosphere")
 
@@ -49,6 +49,7 @@ for t = 0, Atmosphere.CycleSeconds * 2, 7 do
 	end
 end
 check("la mezcla siempre está entre 0 y 1", inRange)
+check("BlendStep es positivo y pequeño", Atmosphere.BlendStep > 0 and Atmosphere.BlendStep < 0.05)
 
 -- Mezcla de valores
 local day = Atmosphere.Looks.Day
@@ -67,40 +68,6 @@ check("evaluate limita w fuera de rango", near(Atmosphere.evaluate(7).Boat.Light
 check("de día los faros están apagados", near(Atmosphere.evaluate(0).Boat.LightBrightness, 0))
 check("evaluate no modifica las vistas", day.Lighting.ClockTime == 10.5)
 
--- Calidad
-check("PC con calidad automática: alto", Atmosphere.pickTier({ touch = false, gamepad = false, qualityLevel = 0 }) == "high")
-check("móvil con calidad automática: bajo", Atmosphere.pickTier({ touch = true, gamepad = false, qualityLevel = 0 }) == "low")
-check("consola con calidad automática: medio", Atmosphere.pickTier({ touch = false, gamepad = true, qualityLevel = 0 }) == "medium")
-check("nivel gráfico 3: bajo", Atmosphere.pickTier({ touch = false, qualityLevel = 3 }) == "low")
-check("nivel gráfico 6: medio", Atmosphere.pickTier({ touch = false, qualityLevel = 6 }) == "medium")
-check("nivel gráfico 10: alto", Atmosphere.pickTier({ touch = false, qualityLevel = 10 }) == "high")
-check("el nivel gráfico manda sobre el táctil", Atmosphere.pickTier({ touch = true, qualityLevel = 10 }) == "high")
-
-for name, tier in Atmosphere.Tiers do
-	check("el nivel " .. name .. " está completo", tier.BlendStep > 0 and tier.TrailLifetime > 0 and Atmosphere.TierLabels[name] ~= nil)
-end
-check("bajo no usa bloom, rayos ni faros", not Atmosphere.Tiers.low.Bloom and not Atmosphere.Tiers.low.SunRays and not Atmosphere.Tiers.low.BoatLights)
-
--- Bajada automática
-check("alto baja a medio", Atmosphere.lowerTier("high") == "medium")
-check("medio baja a bajo", Atmosphere.lowerTier("medium") == "low")
-check("bajo no baja más", Atmosphere.lowerTier("low") == nil)
-check("30 FPS en alto: bajar", Atmosphere.shouldDowngrade(30, "high"))
-check("58 FPS en alto: no bajar", not Atmosphere.shouldDowngrade(58, "high"))
-check("20 FPS en bajo: no hay a dónde bajar", not Atmosphere.shouldDowngrade(20, "low"))
-
--- Ajuste del jugador
-check("el botón recorre auto, bajo, medio, alto y vuelve", (function()
-	local setting = "auto"
-	local seen = {}
-	for _ = 1, 4 do
-		setting = Atmosphere.nextSetting(setting)
-		table.insert(seen, setting)
-	end
-	return table.concat(seen, ",") == "low,medium,high,auto"
-end)())
-check("un ajuste desconocido empieza por auto", Atmosphere.nextSetting("nada") == "auto")
-check("auto usa el nivel detectado", Atmosphere.resolveTier("auto", "medium") == "medium")
-check("un ajuste fijo manda sobre el detectado", Atmosphere.resolveTier("high", "low") == "high")
-check("etiqueta en auto", Atmosphere.label("auto", "medium") == "Gráficos: Auto (Medio)")
-check("etiqueta fija", Atmosphere.label("high", "low") == "Gráficos: Alto")
+-- Es sutil: sin bloom ni rayos de sol, poca saturación
+check("no hay bloom ni rayos de sol", day.Bloom == nil and day.SunRays == nil)
+check("la saturación no sube", day.ColorCorrection.Saturation <= 0 and sunset.ColorCorrection.Saturation <= 0)

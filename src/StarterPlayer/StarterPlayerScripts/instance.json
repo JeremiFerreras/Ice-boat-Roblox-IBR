@@ -24,7 +24,7 @@
     "StarterPlayer/StarterPlayerScripts/BoatClient",
     "StarterPlayer/StarterPlayerScripts/AtmosphereClient",
     "StarterPlayer/StarterPlayerScripts/BoatEffects",
-    "StarterPlayer/StarterPlayerScripts/GraphicsMenu"
+    "StarterPlayer/StarterPlayerScripts/SpeedFeelClient"
   ],
   "layout": [
     false,

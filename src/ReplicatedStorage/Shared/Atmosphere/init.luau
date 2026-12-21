@@ -1,5 +1,6 @@
--- Aspecto visual del juego: luz, cielo, atmósfera y efectos de pantalla, con un ciclo automático
--- entre dos vistas (día claro y atardecer) y tres niveles de calidad gráfica.
+-- Aspecto visual del juego: luz, cielo y atmósfera, con un ciclo automático entre dos vistas
+-- (día claro y atardecer). Es sutil y frío a propósito: sin bloom ni rayos de sol, poca saturación,
+-- algo más de contraste y niebla fina en la distancia. Es igual para todos los jugadores.
 --
 -- Sin servicios de Roblox: se prueba con `luau tests/luau/run-atmosphere-tests.luau`.
 -- Los colores son { r, g, b } de 0 a 255; el cliente los convierte (StarterPlayerScripts/AtmosphereClient).
@@ -10,30 +11,30 @@ local Atmosphere = {}
 -- Duración de un ciclo completo: día claro -> atardecer -> día claro (segundos).
 Atmosphere.CycleSeconds = 480
 
+-- Cuánto debe cambiar la mezcla para volver a aplicar todas las propiedades (menos trabajo por fotograma).
+Atmosphere.BlendStep = 0.003
+
 local DAY = {
 	Lighting = {
 		ClockTime = 10.5,
-		Brightness = 3,
-		ExposureCompensation = 0,
-		Ambient = { 88, 98, 112 },
-		OutdoorAmbient = { 125, 140, 160 },
+		Brightness = 2.4,
+		ExposureCompensation = -0.15,
+		Ambient = { 68, 76, 90 },
+		OutdoorAmbient = { 100, 114, 132 },
 		ColorShiftTop = { 0, 0, 0 },
-		EnvironmentDiffuseScale = 0.8,
-		-- Reflejos del entorno sobre el hielo: suaves, no espejo.
-		EnvironmentSpecularScale = 0.5,
-		ShadowSoftness = 0.2,
+		EnvironmentDiffuseScale = 0.6,
+		EnvironmentSpecularScale = 0.4,
+		ShadowSoftness = 0.3,
 	},
 	Atmosphere = {
-		Density = 0.3,
-		Offset = 0.25,
-		Color = { 199, 215, 235 },
-		Decay = { 106, 112, 125 },
-		Glare = 0.1,
-		Haze = 1.2,
+		Density = 0.32,
+		Offset = 0.2,
+		Color = { 185, 200, 220 },
+		Decay = { 95, 105, 120 },
+		Glare = 0,
+		Haze = 1.0,
 	},
-	Bloom = { Intensity = 0.25, Size = 24, Threshold = 1.8 },
-	ColorCorrection = { Brightness = 0, Contrast = 0.05, Saturation = 0.05, TintColor = { 255, 255, 255 } },
-	SunRays = { Intensity = 0.05, Spread = 0.6 },
+	ColorCorrection = { Brightness = 0, Contrast = 0.12, Saturation = -0.1, TintColor = { 240, 246, 255 } },
 	-- Faros del bote: apagados de día, ligeros al atardecer.
 	Boat = { LightBrightness = 0 },
 }
@@ -41,70 +42,28 @@ local DAY = {
 local SUNSET = {
 	Lighting = {
 		ClockTime = 17.3,
-		Brightness = 2.4,
-		ExposureCompensation = 0.1,
-		Ambient = { 96, 84, 92 },
-		OutdoorAmbient = { 150, 112, 105 },
-		ColorShiftTop = { 90, 45, 15 },
-		EnvironmentDiffuseScale = 0.7,
-		EnvironmentSpecularScale = 0.65,
-		ShadowSoftness = 0.35,
+		Brightness = 1.9,
+		ExposureCompensation = -0.1,
+		Ambient = { 78, 72, 82 },
+		OutdoorAmbient = { 122, 104, 104 },
+		ColorShiftTop = { 45, 25, 10 },
+		EnvironmentDiffuseScale = 0.55,
+		EnvironmentSpecularScale = 0.5,
+		ShadowSoftness = 0.4,
 	},
 	Atmosphere = {
-		Density = 0.38,
+		Density = 0.36,
 		Offset = 0.1,
-		Color = { 255, 190, 150 },
-		Decay = { 120, 80, 70 },
-		Glare = 0.5,
-		Haze = 1.8,
+		Color = { 225, 185, 160 },
+		Decay = { 110, 85, 80 },
+		Glare = 0.2,
+		Haze = 1.5,
 	},
-	Bloom = { Intensity = 0.45, Size = 30, Threshold = 1.5 },
-	ColorCorrection = { Brightness = 0, Contrast = 0.08, Saturation = 0.12, TintColor = { 255, 236, 215 } },
-	SunRays = { Intensity = 0.18, Spread = 0.8 },
+	ColorCorrection = { Brightness = 0, Contrast = 0.14, Saturation = -0.05, TintColor = { 255, 242, 230 } },
 	Boat = { LightBrightness = 1.4 },
 }
 
 Atmosphere.Looks = { Day = DAY, Sunset = SUNSET }
-
--- Qué se activa en cada nivel. BlendStep es cuánto debe cambiar la mezcla para volver a aplicar
--- todas las propiedades (menos actualizaciones = menos trabajo en dispositivos flojos).
-Atmosphere.Tiers = {
-	low = {
-		Shadows = false,
-		Bloom = false,
-		ColorCorrection = true,
-		SunRays = false,
-		BoatLights = false,
-		TrailLifetime = 0.45,
-		BlendStep = 0.01,
-	},
-	medium = {
-		Shadows = true,
-		Bloom = true,
-		ColorCorrection = true,
-		SunRays = false,
-		BoatLights = true,
-		TrailLifetime = 0.8,
-		BlendStep = 0.004,
-	},
-	high = {
-		Shadows = true,
-		Bloom = true,
-		ColorCorrection = true,
-		SunRays = true,
-		BoatLights = true,
-		TrailLifetime = 1.1,
-		BlendStep = 0.002,
-	},
-}
-
-Atmosphere.TierLabels = { low = "Bajo", medium = "Medio", high = "Alto" }
-
--- Orden en el que el botón de gráficos recorre las opciones.
-Atmosphere.Settings = { "auto", "low", "medium", "high" }
-
--- FPS medios por debajo de los cuales el modo Auto baja un nivel.
-Atmosphere.MinFps = 40
 
 local function blend(a: any, b: any, t: number): any
 	if type(a) == "number" then
@@ -128,64 +87,6 @@ end
 -- Vista completa para una mezcla w (0 = día, 1 = atardecer).
 function Atmosphere.evaluate(w: number)
 	return blend(DAY, SUNSET, math.clamp(w, 0, 1))
-end
-
--- Nivel inicial según el dispositivo. info = { touch, gamepad, qualityLevel }:
--- qualityLevel es el nivel gráfico de Roblox (1 a 10 en la práctica; 0 = automático).
-function Atmosphere.pickTier(info): string
-	local level = info.qualityLevel or 0
-	if level > 0 then
-		if level <= 4 then
-			return "low"
-		elseif level <= 8 then
-			return "medium"
-		end
-		return "high"
-	end
-	if info.touch then
-		return "low"
-	end
-	if info.gamepad then
-		return "medium"
-	end
-	return "high"
-end
-
-function Atmosphere.lowerTier(tier: string): string?
-	if tier == "high" then
-		return "medium"
-	elseif tier == "medium" then
-		return "low"
-	end
-	return nil
-end
-
-function Atmosphere.shouldDowngrade(avgFps: number, tier: string): boolean
-	return tier ~= "low" and avgFps < Atmosphere.MinFps
-end
-
--- Ajuste elegido por el jugador: "auto" usa el nivel detectado; los demás lo fijan.
-function Atmosphere.nextSetting(setting: string?): string
-	for i, name in Atmosphere.Settings do
-		if name == setting then
-			return Atmosphere.Settings[i % #Atmosphere.Settings + 1]
-		end
-	end
-	return Atmosphere.Settings[1]
-end
-
-function Atmosphere.resolveTier(setting: string?, autoTier: string): string
-	if setting ~= nil and Atmosphere.Tiers[setting] then
-		return setting
-	end
-	return autoTier
-end
-
-function Atmosphere.label(setting: string?, autoTier: string): string
-	if setting ~= nil and Atmosphere.Tiers[setting] then
-		return "Gráficos: " .. Atmosphere.TierLabels[setting]
-	end
-	return "Gráficos: Auto (" .. Atmosphere.TierLabels[autoTier] .. ")"
 end
 
 return Atmosphere
