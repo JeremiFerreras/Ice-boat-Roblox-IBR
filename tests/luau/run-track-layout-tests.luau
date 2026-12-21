@@ -64,4 +64,32 @@ check("hay un tramo estrecho de 40 studs", minWidth == 40)
 local start = TrackLayout.frameAt(layout, 250)
 check("la parrilla de salida es plana y recta", math.abs(start.y) < 0.001 and math.abs(start.dz) < 0.001)
 
+-- Bancos de nieve: nunca llegan a menos de 10 studs de otra parte del circuito.
+local WALL = 3
+local shoulders = TrackLayout.shoulderWidths(layout, 90, 12, WALL)
+local widest, covered, worst = 0, 0, math.huge
+for i, a in samples do
+	for _, side in { { -1, shoulders.left }, { 1, shoulders.right } } do
+		local width = side[2][i]
+		widest = math.max(widest, width)
+		if width > 0 then
+			covered += 1
+			local offset = a.width / 2 + WALL + width
+			local ex = a.x + -a.dz * side[1] * offset
+			local ez = a.z + a.dx * side[1] * offset
+			for j, b in samples do
+				local along = math.abs(b.s - a.s)
+				along = math.min(along, layout.length - along)
+				if along > 100 then
+					worst = math.min(worst, math.sqrt((ex - b.x) ^ 2 + (ez - b.z) ^ 2) - b.width / 2 - WALL)
+				end
+			end
+		end
+	end
+end
+check("hay sitio para decorar la mayor parte del recorrido", covered > n * 1.2)
+check("los bancos de nieve no invaden otras partes del circuito", worst >= 10)
+check("los bancos no pasan del ancho máximo", widest <= 90)
+
+print(string.format("info: banco mínimo a otras partes %.0f, tramos con banco %d de %d", worst, covered, n * 2))
 print(string.format("info: largo %.0f, pendiente max %.1f°, radio min %.0f, hueco min %.0f", layout.length, math.deg(math.atan(maxSlope)), minRadius, minGap))

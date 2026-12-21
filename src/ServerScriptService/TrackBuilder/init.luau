@@ -95,6 +95,31 @@ function TrackBuilder.build(boatConfig)
 		floor.Material = Enum.Material.Ice
 		floor.CustomPhysicalProperties = iceProps
 
+		-- Líneas de borde discontinuas (cada dos muestras) y raya central (cada cuatro): dan referencia de
+		-- velocidad y de por dónde va la trazada.
+		if i % 2 == 0 then
+			for _, side in { -1, 1 } do
+				local dash = newPart(
+					"EdgeLine",
+					Vector3.new(1.2, 0.08, 5),
+					aim * CFrame.new(side * (a.width / 2 - 2), 0.05, 0),
+					Color3.fromRGB(245, 250, 255),
+					marks
+				)
+				dash.CanCollide = false
+				dash.CanQuery = false
+				dash.CanTouch = false
+				dash.CastShadow = false
+			end
+		end
+		if i % 4 == 0 then
+			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(150, 200, 235), marks)
+			dash.CanCollide = false
+			dash.CanQuery = false
+			dash.CanTouch = false
+			dash.CastShadow = false
+		end
+
 		-- Muros a ambos lados, con rayas en el lado exterior de las curvas cerradas.
 		for _, side in { -1, 1 } do
 			local ea = pa + sideVector(a, side) * (a.width / 2 + WALL_THICKNESS / 2)
@@ -114,7 +139,7 @@ function TrackBuilder.build(boatConfig)
 				color,
 				walls
 			)
-			wall.Material = Enum.Material.SmoothPlastic
+			wall.Material = if color == WALL then Enum.Material.Glacier else Enum.Material.SmoothPlastic
 			wall.CustomPhysicalProperties = wallProps
 		end
 	end
@@ -177,14 +202,22 @@ function TrackBuilder.build(boatConfig)
 	local snow = newPart(
 		"Snow",
 		Vector3.new(maxX - minX + 1600, 4, maxZ - minZ + 1600),
-		CFrame.new((minX + maxX) / 2, minY - 60, (minZ + maxZ) / 2),
+		CFrame.new((minX + maxX) / 2, minY - 32, (minZ + maxZ) / 2),
 		Color3.fromRGB(240, 245, 250),
 		folder
 	)
 	snow.Material = Enum.Material.Snow
 
 	folder.Parent = workspace
-	return { Folder = folder, Slots = slots, Layout = layout }
+	return {
+		Folder = folder,
+		Slots = slots,
+		Layout = layout,
+		StartDistance = START_DISTANCE,
+		WallThickness = WALL_THICKNESS,
+		FloorThickness = FLOOR_THICKNESS,
+		Bounds = { minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ, minY = minY, groundY = minY - 30 },
+	}
 end
 
 return TrackBuilder

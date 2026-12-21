@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
+local Scenery = require(script.Parent.Scenery)
 
 -- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
 -- (van dentro del bote y no deben engancharse con otros botes).
@@ -34,6 +35,7 @@ local function makeRider(character: Model)
 end
 
 local track = TrackBuilder.build(Config.Boat)
+Scenery.build(track) -- decoración: no afecta a la física ni a las colisiones
 
 local boatsFolder = Instance.new("Folder")
 boatsFolder.Name = "Boats"

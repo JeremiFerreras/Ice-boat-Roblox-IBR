@@ -145,4 +145,46 @@ function TrackLayout.sectorStart(layout, name: string): number?
 	return nil
 end
 
+-- Ancho libre para decoración (banco de nieve) a cada lado del circuito, muestra a muestra, sin
+-- invadir ninguna otra parte del circuito (deja `margin` studs) ni cruzar el centro de una curva.
+-- Devuelve { left = {...}, right = {...} } con un ancho por muestra (0 = sin sitio).
+function TrackLayout.shoulderWidths(layout, maxWidth: number, margin: number, wallThickness: number)
+	local samples = layout.samples
+	local count = #samples
+	local result = { left = {}, right = {} }
+
+	for i, a in samples do
+		for _, side in { -1, 1 } do
+			-- Punto en el borde exterior del muro de ese lado.
+			local offset = a.width / 2 + wallThickness
+			local qx = a.x + -a.dz * side * offset
+			local qz = a.z + a.dx * side * offset
+			local free = maxWidth + margin
+
+			for j, b in samples do
+				local along = math.abs(b.s - a.s)
+				along = math.min(along, layout.length - along)
+				if along > 100 then
+					local d = math.sqrt((qx - b.x) ^ 2 + (qz - b.z) ^ 2) - b.width / 2 - wallThickness
+					if d < free then
+						free = d
+					end
+				end
+			end
+
+			-- Lado interior de una curva: el banco no puede pasar del centro del arco.
+			if a.curvature ~= 0 and math.sign(a.curvature) * side < 0 then
+				free = math.min(free, 1 / math.abs(a.curvature) - offset)
+			end
+
+			local width = math.clamp(free - margin, 0, maxWidth)
+			if width < 6 then
+				width = 0
+			end
+			result[if side < 0 then "left" else "right"][i] = width
+		end
+	end
+	return result
+end
+
 return TrackLayout

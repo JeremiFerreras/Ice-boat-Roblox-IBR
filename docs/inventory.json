@@ -1,9 +1,9 @@
 {
-  "instances": 15,
+  "instances": 17,
   "classes": {
     "Folder": 1,
-    "LocalScript": 1,
-    "ModuleScript": 5,
+    "LocalScript": 2,
+    "ModuleScript": 6,
     "ReplicatedStorage": 1,
     "Script": 1,
     "ServerScriptService": 1,
@@ -27,17 +27,17 @@
     {
       "path": "src/ReplicatedStorage/Shared/TrackLayout/init.luau",
       "className": "ModuleScript",
-      "sha256": "2eab0a6e15fb7cfe17db25b3022e704bfb85f9c29c01b227c6e3ee9e8d60339b"
+      "sha256": "97f3213fd816769dc951eba4a1e0c49eb75f6d1665b719a6c74175e17cdf1f92"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "a089654ac5c900a7a75c4502648aeabb8eb92c96ed360bbaf4c9cd9ca02b751d"
+      "sha256": "bd81f95340cc4f75237bc3151e1eb98190654225d9360371e64357877aaa50bf"
     },
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "6c823b785bc988c37e9176dbc91e5480352c71b10304d5fe6ea7e748b948d501"
+      "sha256": "87554b326ec46da9e2e9b34f12105ced2bbbdcff69bf5ada87171aff4785da26"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
@@ -45,9 +45,19 @@
       "sha256": "bf803764b1b893c808e464817475d80e79f263435fe654a9918b4378e8aa75a9"
     },
     {
+      "path": "src/ServerScriptService/Scenery/init.luau",
+      "className": "ModuleScript",
+      "sha256": "d3406c8cb2cbc5050a72e6912704ff882d7e7935ab2825c360c9353814f71e31"
+    },
+    {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
       "sha256": "304a7e72cb9a3d439e466e52048c099e1912a3829c65caeae9abd36d21898c56"
+    },
+    {
+      "path": "src/StarterPlayer/StarterPlayerScripts/SnowClient/init.client.luau",
+      "className": "LocalScript",
+      "sha256": "2b5157e2cb9614420cd89de2cda5675c5eccfcf30b65755b024cff4e635c2197"
     }
   ],
   "referents": {
@@ -61,10 +71,12 @@
     "RBX5": "src/ServerScriptService/Main",
     "RBX11": "src/ServerScriptService/TrackBuilder",
     "RBX12": "src/ServerScriptService/BoatBuilder",
+    "RBX15": "src/ServerScriptService/Scenery",
     "RBX6": "src/ServerStorage",
     "RBX7": "src/StarterGui",
     "RBX8": "src/StarterPlayer",
     "RBX9": "src/StarterPlayer/StarterPlayerScripts",
-    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient"
+    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient",
+    "RBX16": "src/StarterPlayer/StarterPlayerScripts/SnowClient"
   }
 }

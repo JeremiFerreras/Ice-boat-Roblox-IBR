@@ -21,10 +21,12 @@
     }
   ],
   "children": [
-    "StarterPlayer/StarterPlayerScripts/BoatClient"
+    "StarterPlayer/StarterPlayerScripts/BoatClient",
+    "StarterPlayer/StarterPlayerScripts/SnowClient"
   ],
   "layout": [
     false,
+    true,
     true
   ]
 }
