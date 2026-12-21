@@ -13,12 +13,12 @@ local START_DISTANCE = 250 -- línea de salida, en studs desde el inicio del pri
 local GRID_ROWS = 4
 local GRID_SPACING = 18
 local GRID_OFFSET = 16
-local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas rojas y blancas
+local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas coral y blancas
 
-local ICE = Color3.fromRGB(165, 215, 245)
-local WALL = Color3.fromRGB(215, 235, 250)
-local RED = Color3.fromRGB(215, 60, 60)
-local WHITE = Color3.fromRGB(250, 250, 250)
+local ICE = Color3.fromRGB(120, 214, 226) -- hielo cristalino turquesa
+local WALL = Color3.fromRGB(240, 224, 186) -- muros de arena clara
+local RED = Color3.fromRGB(240, 112, 72) -- coral (franjas de curva y de frenado)
+local WHITE = Color3.fromRGB(250, 248, 240)
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
 	local part = Instance.new("Part")
@@ -114,7 +114,7 @@ function TrackBuilder.build(boatConfig)
 			end
 		end
 		if i % 4 == 0 then
-			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(150, 200, 235), marks)
+			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(255, 240, 200), marks)
 			dash.CanCollide = false
 			dash.CanQuery = false
 			dash.CanTouch = false
@@ -140,7 +140,7 @@ function TrackBuilder.build(boatConfig)
 				color,
 				walls
 			)
-			wall.Material = if color == WALL then Enum.Material.Glacier else Enum.Material.SmoothPlastic
+			wall.Material = if color == WALL then Enum.Material.Sandstone else Enum.Material.SmoothPlastic
 			wall.CustomPhysicalProperties = wallProps
 		end
 	end
@@ -199,15 +199,15 @@ function TrackBuilder.build(boatConfig)
 	spawn.CFrame = CFrame.new(slots[1].Position + Vector3.new(0, 0.5, 0))
 	spawn.Parent = folder
 
-	-- Nieve de fondo muy por debajo del circuito: referencia visual y red de seguridad.
-	local snow = newPart(
-		"Snow",
+	-- Suelo de fondo (hierba) muy por debajo del circuito: referencia visual y red de seguridad.
+	local ground = newPart(
+		"Ground",
 		Vector3.new(maxX - minX + 1600, 4, maxZ - minZ + 1600),
 		CFrame.new((minX + maxX) / 2, minY - 32, (minZ + maxZ) / 2),
-		Color3.fromRGB(240, 245, 250),
+		Color3.fromRGB(96, 168, 80),
 		folder
 	)
-	snow.Material = Enum.Material.Snow
+	ground.Material = Enum.Material.Grass
 
 	folder.Parent = workspace
 	return {

@@ -1,6 +1,7 @@
--- Entorno del circuito: bancos de nieve junto a los muros con pinos, rocas, cristales de hielo,
--- pingüinos y muñecos de nieve; pilares de hielo bajo la pista; lagos y bosque abajo; colinas al
--- fondo; arco de salida; y luz con atmósfera. Todo con materiales de Roblox (sin assets externos).
+-- Entorno del circuito (estética de verano): bancos de arena junto a los muros con palmeras, árboles,
+-- rocas con musgo, sombrillas y toallas, tablas de surf y castillos de arena; pilares de piedra bajo la
+-- pista; lagunas turquesa y bosque abajo; colinas verdes al fondo; arco de salida con banderines de
+-- colores; y luz de sol alto con atmósfera cálida. Todo con materiales de Roblox (sin assets externos).
 -- La colocación usa un generador con semilla fija: el paisaje es igual en cada partida.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,12 +14,19 @@ local SHOULDER_MAX = 90
 local SHOULDER_MARGIN = 12
 local PILLAR_EVERY = 12 -- muestras entre pilares (12 x 5 = 60 studs)
 
-local SNOW = Color3.fromRGB(245, 248, 252)
-local PINE = Color3.fromRGB(34, 92, 62)
-local PINE_DARK = Color3.fromRGB(24, 70, 50)
-local TRUNK = Color3.fromRGB(96, 66, 42)
-local ROCK = Color3.fromRGB(110, 116, 128)
-local ICE_BLUE = Color3.fromRGB(170, 225, 250)
+local SAND = Color3.fromRGB(236, 216, 168)
+local SAND_LIGHT = Color3.fromRGB(244, 228, 186)
+local GRASS = Color3.fromRGB(104, 172, 84)
+local LEAF = Color3.fromRGB(52, 156, 76)
+local LEAF_LIGHT = Color3.fromRGB(86, 182, 88)
+local TRUNK = Color3.fromRGB(128, 92, 58)
+local ROCK = Color3.fromRGB(168, 156, 138)
+local MOSS = Color3.fromRGB(96, 150, 82)
+local WHITE = Color3.fromRGB(250, 248, 240)
+local CORAL = Color3.fromRGB(240, 112, 72)
+local SUN = Color3.fromRGB(255, 204, 72)
+local TURQUOISE = Color3.fromRGB(46, 190, 204)
+local WARM_STONE = Color3.fromRGB(226, 204, 160)
 
 local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local p = Instance.new("Part")
@@ -58,16 +66,50 @@ local function folder(name: string, parent: Instance)
 	return f
 end
 
--- Pino por pisos con nieve en cada piso.
-local function pine(position: Vector3, scale: number, parent: Instance)
+-- Palmera: tronco que se curva un poco (tramos algo desplazados) y copa de hojas largas que cuelgan.
+local function palm(position: Vector3, scale: number, parent: Instance)
+	local yaw = (position.X * 7 + position.Z * 13) % 6.28
+	local lean = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+	local segmentHeight = 3.2 * scale
+	local top = position
+	for step = 1, 3 do
+		local center = top + Vector3.new(0, segmentHeight / 2, 0)
+		column("Trunk", segmentHeight, (1.4 - step * 0.2) * scale, center, TRUNK, Enum.Material.Wood, parent)
+		top = top + Vector3.new(0, segmentHeight, 0) + lean * (0.35 * step * scale)
+	end
+	for k = 1, 7 do
+		local length = 7.5 * scale
+		local frond = part(
+			"Frond",
+			Vector3.new(length, 0.25 * scale, 1.7 * scale),
+			CFrame.new(top) * CFrame.Angles(0, yaw + k / 7 * math.pi * 2, 0) * CFrame.Angles(0, 0, -0.45) * CFrame.new(length / 2, 0, 0),
+			if k % 2 == 0 then LEAF else LEAF_LIGHT,
+			Enum.Material.Grass,
+			parent
+		)
+		frond.Name = "Frond"
+	end
+	for k = 1, 2 do
+		ball("Coconut", 0.9 * scale, top + Vector3.new(k - 1.5, -0.8 * scale, 0.4 * k - 0.6), Color3.fromRGB(92, 64, 40), Enum.Material.SmoothPlastic, parent)
+	end
+end
+
+-- Árbol redondo y frondoso (tronco con tres copas de hojas).
+local function bushyTree(position: Vector3, scale: number, parent: Instance)
 	local trunkHeight = 5 * scale
-	column("Trunk", trunkHeight, 1.5 * scale, position + Vector3.new(0, trunkHeight / 2, 0), TRUNK, Enum.Material.Wood, parent)
-	for tier = 0, 2 do
-		local diameter = (12 - tier * 3.4) * scale
-		local height = 3 * scale
-		local y = position.Y + trunkHeight + tier * 2.5 * scale + height / 2
-		column("Needles", height, diameter, Vector3.new(position.X, y, position.Z), if tier % 2 == 0 then PINE else PINE_DARK, Enum.Material.Grass, parent)
-		column("Snow", 0.5 * scale, diameter * 0.82, Vector3.new(position.X, y + height / 2 + 0.1 * scale, position.Z), SNOW, Enum.Material.Snow, parent)
+	column("Trunk", trunkHeight, 1.6 * scale, position + Vector3.new(0, trunkHeight / 2, 0), TRUNK, Enum.Material.Wood, parent)
+	local crown = position + Vector3.new(0, trunkHeight + 2.2 * scale, 0)
+	ball("Leaves", 8 * scale, crown, LEAF, Enum.Material.Grass, parent)
+	ball("Leaves", 6 * scale, crown + Vector3.new(2.6 * scale, 1.2 * scale, 0.8 * scale), LEAF_LIGHT, Enum.Material.Grass, parent)
+	ball("Leaves", 5.5 * scale, crown + Vector3.new(-2.2 * scale, 0.6 * scale, -1.4 * scale), LEAF, Enum.Material.Grass, parent)
+end
+
+-- Palmeras y árboles frondosos (2 de cada 3 son palmeras; se reparte por la posición, sin azar).
+local function tree(position: Vector3, scale: number, parent: Instance)
+	if math.floor(position.X + position.Z) % 3 == 0 then
+		bushyTree(position, scale, parent)
+	else
+		palm(position, scale, parent)
 	end
 end
 
@@ -80,54 +122,43 @@ local function rock(position: Vector3, scale: number, rng: Random, parent: Insta
 		Enum.Material.Slate,
 		parent
 	)
-	part("RockSnow", Vector3.new(4.6 * scale, 0.8 * scale, 3.8 * scale), base.CFrame * CFrame.new(0, 1.8 * scale, 0), SNOW, Enum.Material.Snow, parent)
+	part("RockMoss", Vector3.new(4.6 * scale, 0.8 * scale, 3.8 * scale), base.CFrame * CFrame.new(0, 1.8 * scale, 0), MOSS, Enum.Material.Grass, parent)
 end
 
-local function crystals(position: Vector3, scale: number, rng: Random, parent: Instance, glowing: boolean)
-	for _ = 1, rng:NextInteger(3, 5) do
-		local height = rng:NextNumber(4, 9) * scale
-		local c = part(
-			"Crystal",
-			Vector3.new(1.2 * scale, height, 1.2 * scale),
-			CFrame.new(position + Vector3.new(rng:NextNumber(-2, 2), height / 2 - 0.5, rng:NextNumber(-2, 2)))
-				* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)),
-			if glowing then Color3.fromRGB(120, 235, 255) else ICE_BLUE,
-			if glowing then Enum.Material.Neon else Enum.Material.Glass,
-			parent
-		)
-		c.Transparency = if glowing then 0.1 else 0.2
-		c.Reflectance = 0.2
-	end
+local UMBRELLA_COLORS = { CORAL, SUN, TURQUOISE }
+
+-- Sombrilla de playa con toalla.
+local function umbrella(position: Vector3, scale: number, rng: Random, parent: Instance)
+	local color = UMBRELLA_COLORS[rng:NextInteger(1, #UMBRELLA_COLORS)]
+	local height = 7 * scale
+	column("Pole", height, 0.3 * scale, position + Vector3.new(0, height / 2, 0), WHITE, Enum.Material.SmoothPlastic, parent)
+	column("Canopy", 0.5 * scale, 9 * scale, position + Vector3.new(0, height + 0.1, 0), color, Enum.Material.SmoothPlastic, parent)
+	column("CanopyTop", 0.6 * scale, 3 * scale, position + Vector3.new(0, height + 0.5 * scale, 0), WHITE, Enum.Material.SmoothPlastic, parent)
+	part("Towel", Vector3.new(3 * scale, 0.12, 6 * scale), CFrame.new(position + Vector3.new(2.5 * scale, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), color, Enum.Material.Fabric, parent)
 end
 
--- Pingüino orientado hacia `facing` (vector horizontal).
-local function penguin(position: Vector3, facing: Vector3, parent: Instance)
+local BOARD_COLORS = { TURQUOISE, CORAL, SUN, Color3.fromRGB(120, 210, 150) }
+
+-- Tabla de surf clavada en la arena, algo inclinada, mirando hacia `facing`.
+local function surfboard(position: Vector3, facing: Vector3, parent: Instance)
 	local at = CFrame.lookAt(position, position + facing)
-	local black, white, orange = Color3.fromRGB(25, 27, 32), Color3.fromRGB(245, 245, 245), Color3.fromRGB(255, 150, 40)
-	local body = part("Body", Vector3.new(2.6, 3.6, 2.2), at * CFrame.new(0, 1.9, 0), black, Enum.Material.SmoothPlastic, parent)
-	body.Shape = Enum.PartType.Ball
-	local belly = part("Belly", Vector3.new(1.9, 2.8, 1.1), at * CFrame.new(0, 1.8, -0.7), white, Enum.Material.SmoothPlastic, parent)
-	belly.Shape = Enum.PartType.Ball
-	local head = ball("Head", 1.7, (at * CFrame.new(0, 3.9, -0.1)).Position, black, Enum.Material.SmoothPlastic, parent)
-	head.Name = "Head"
-	part("Beak", Vector3.new(0.5, 0.3, 0.8), at * CFrame.new(0, 3.85, -1), orange, Enum.Material.SmoothPlastic, parent)
-	for _, side in { -1, 1 } do
-		part("Flipper", Vector3.new(0.3, 2, 0.9), at * CFrame.new(side * 1.45, 2, 0) * CFrame.Angles(0, 0, math.rad(side * 15)), black, Enum.Material.SmoothPlastic, parent)
-		part("Foot", Vector3.new(0.9, 0.25, 1.3), at * CFrame.new(side * 0.6, 0.15, -0.5), orange, Enum.Material.SmoothPlastic, parent)
-	end
+	local color = BOARD_COLORS[math.floor(position.X + position.Z) % #BOARD_COLORS + 1]
+	local board = part("Board", Vector3.new(2.2, 7.5, 0.35), at * CFrame.new(0, 3.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), color, Enum.Material.SmoothPlastic, parent)
+	part("BoardStripe", Vector3.new(0.5, 7.5, 0.42), board.CFrame, WHITE, Enum.Material.SmoothPlastic, parent)
 end
 
-local function snowman(position: Vector3, facing: Vector3, parent: Instance)
+-- Castillo de arena con cuatro torres, torreón y bandera.
+local function sandcastle(position: Vector3, facing: Vector3, parent: Instance)
 	local at = CFrame.lookAt(position, position + facing)
-	ball("SnowBottom", 4.4, position + Vector3.new(0, 2.1, 0), SNOW, Enum.Material.Snow, parent)
-	ball("SnowMiddle", 3.2, position + Vector3.new(0, 5.2, 0), SNOW, Enum.Material.Snow, parent)
-	ball("SnowHead", 2.3, position + Vector3.new(0, 7.5, 0), SNOW, Enum.Material.Snow, parent)
-	part("Carrot", Vector3.new(0.35, 0.35, 1.4), at * CFrame.new(0, 7.5, -1.5), Color3.fromRGB(255, 130, 30), Enum.Material.SmoothPlastic, parent)
-	for _, side in { -1, 1 } do
-		ball("Eye", 0.32, (at * CFrame.new(side * 0.5, 7.9, -1.05)).Position, Color3.fromRGB(20, 20, 20), Enum.Material.SmoothPlastic, parent)
+	part("CastleBase", Vector3.new(7, 2.4, 7), at * CFrame.new(0, 1.2, 0), SAND_LIGHT, Enum.Material.Sand, parent)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			column("Tower", 4.2, 2, (at * CFrame.new(sx * 3, 4.5, sz * 3)).Position, SAND_LIGHT, Enum.Material.Sand, parent)
+		end
 	end
-	part("Hat", Vector3.new(2.0, 0.25, 2.0), at * CFrame.new(0, 8.55, 0), Color3.fromRGB(35, 35, 45), Enum.Material.SmoothPlastic, parent)
-	part("HatTop", Vector3.new(1.3, 1.1, 1.3), at * CFrame.new(0, 9.2, 0), Color3.fromRGB(35, 35, 45), Enum.Material.SmoothPlastic, parent)
+	column("Keep", 6, 3, (at * CFrame.new(0, 5.4, 0)).Position, SAND_LIGHT, Enum.Material.Sand, parent)
+	column("Flagpole", 3, 0.2, (at * CFrame.new(0, 9.9, 0)).Position, WHITE, Enum.Material.SmoothPlastic, parent)
+	part("Flag", Vector3.new(1.8, 1.1, 0.15), at * CFrame.new(1, 10.6, 0), CORAL, Enum.Material.Fabric, parent)
 end
 
 -- Arco de salida con texto, sobre la línea de salida.
@@ -140,7 +171,7 @@ local function startArch(track, parent: Instance)
 	local aim = CFrame.lookAt(center, center + forward)
 
 	for _, side in { -1, 1 } do
-		part("ArchPost", Vector3.new(3, 22, 3), CFrame.new(center + right * side * half + Vector3.new(0, 11, 0)) * (aim - aim.Position), Color3.fromRGB(215, 60, 60), Enum.Material.SmoothPlastic, parent)
+		part("ArchPost", Vector3.new(3, 22, 3), CFrame.new(center + right * side * half + Vector3.new(0, 11, 0)) * (aim - aim.Position), CORAL, Enum.Material.SmoothPlastic, parent)
 	end
 	local beam = part("ArchBeam", Vector3.new(half * 2 + 3, 5, 3), aim * CFrame.new(0, 21, 0), Color3.fromRGB(245, 245, 250), Enum.Material.SmoothPlastic, parent)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -158,9 +189,9 @@ local function startArch(track, parent: Instance)
 		label.Parent = gui
 		gui.Parent = beam
 	end
-	-- Banderines rojos y blancos bajo la viga.
+	-- Banderines de colores bajo la viga.
 	for k = -4, 4 do
-		local flag = part("Flag", Vector3.new(half * 2 / 9 - 0.6, 3, 0.2), aim * CFrame.new(k * half * 2 / 9, 17.5, 0), if k % 2 == 0 then Color3.fromRGB(215, 60, 60) else Color3.fromRGB(250, 250, 250), Enum.Material.Fabric, parent)
+		local flag = part("Flag", Vector3.new(half * 2 / 9 - 0.6, 3, 0.2), aim * CFrame.new(k * half * 2 / 9, 17.5, 0), if k % 2 == 0 then TURQUOISE else SUN, Enum.Material.Fabric, parent)
 		flag.Transparency = 0
 	end
 end
@@ -177,32 +208,33 @@ local function lighting()
 		return inst
 	end
 
-	Lighting.ClockTime = 15.2
-	Lighting.Brightness = 2.6
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 135, 160)
+	-- Verano: sol alto, cielo azul intenso, bruma cálida en el horizonte, colores vivos.
+	Lighting.ClockTime = 13.2
+	Lighting.Brightness = 3
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 160, 175)
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 
 	local atmosphere = ensure("Atmosphere", "IceAtmosphere") :: Atmosphere
-	atmosphere.Density = 0.28
-	atmosphere.Offset = 0.25
-	atmosphere.Color = Color3.fromRGB(199, 220, 240)
-	atmosphere.Decay = Color3.fromRGB(110, 140, 185)
-	atmosphere.Glare = 0.1
-	atmosphere.Haze = 1.4
+	atmosphere.Density = 0.24
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(150, 195, 245)
+	atmosphere.Decay = Color3.fromRGB(235, 210, 165)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 1.0
 
 	local color = ensure("ColorCorrectionEffect", "IceColor") :: ColorCorrectionEffect
-	color.Saturation = 0.12
-	color.Contrast = 0.08
-	color.TintColor = Color3.fromRGB(236, 245, 255)
+	color.Saturation = 0.2
+	color.Contrast = 0.06
+	color.TintColor = Color3.fromRGB(255, 248, 236)
 
 	local bloom = ensure("BloomEffect", "IceBloom") :: BloomEffect
-	bloom.Intensity = 0.35
+	bloom.Intensity = 0.3
 	bloom.Size = 24
 	bloom.Threshold = 1.6
 
 	local rays = ensure("SunRaysEffect", "IceRays") :: SunRaysEffect
-	rays.Intensity = 0.06
+	rays.Intensity = 0.08
 	rays.Spread = 0.6
 end
 
@@ -225,7 +257,7 @@ function Scenery.build(track)
 
 	local shoulders = TrackLayout.shoulderWidths(layout, SHOULDER_MAX, SHOULDER_MARGIN, wall)
 
-	-- 1) Bancos de nieve junto a los muros (siguen la altura y la pendiente de la pista).
+	-- 1) Bancos de arena junto a los muros (siguen la altura y la pendiente de la pista).
 	for i, a in samples do
 		local b = samples[i % count + 1]
 		for _, side in { -1, 1 } do
@@ -241,7 +273,7 @@ function Scenery.build(track)
 				local eb = pb + Vector3.new(-b.dz, 0, b.dx) * side * offsetB + Vector3.new(0, -0.25, 0)
 				local mid = (ea + eb) / 2
 				local length = (eb - ea).Magnitude + 1
-				local slab = part("Shoulder", Vector3.new(w, 3, length), CFrame.lookAt(mid, mid + (eb - ea)) * CFrame.new(0, -1.5, 0), SNOW, Enum.Material.Snow, shoulderFolder)
+				local slab = part("Shoulder", Vector3.new(w, 3, length), CFrame.lookAt(mid, mid + (eb - ea)) * CFrame.new(0, -1.5, 0), SAND, Enum.Material.Sand, shoulderFolder)
 			end
 		end
 	end
@@ -255,51 +287,51 @@ function Scenery.build(track)
 		return Vector3.new(a.x, a.y - 0.25, a.z) + right * side * offset + forward * along, -right * side
 	end
 
-	local penguins, snowmen = 0, 0
+	local boards, castles = 0, 0
 	for i = 1, count, 3 do
 		for _, side in { -1, 1 } do
 			local width = shoulders[if side < 0 then "left" else "right"][i]
 			if width >= 18 then
-				-- Pinos: más cerca del muro, juntos en pequeños grupos.
+				-- Palmeras y árboles: más cerca del muro, juntos en pequeños grupos.
 				if rng:NextNumber() < 0.42 then
 					local lateral = rng:NextNumber(8, math.max(9, width - 5))
 					local position = onShoulder(i, side, lateral, rng:NextNumber(-6, 6))
-					pine(position, rng:NextNumber(0.9, 1.5), treeFolder)
+					tree(position, rng:NextNumber(0.9, 1.5), treeFolder)
 				end
 				local roll = rng:NextNumber()
 				if roll < 0.10 then
 					rock(onShoulder(i, side, rng:NextNumber(6, width - 4), 0), rng:NextNumber(0.7, 1.6), rng, propFolder)
 				elseif roll < 0.17 then
-					crystals(onShoulder(i, side, rng:NextNumber(6, width - 4), 0), rng:NextNumber(0.8, 1.4), rng, propFolder, rng:NextNumber() < 0.25)
-				elseif roll < 0.21 and penguins < 16 then
+					umbrella(onShoulder(i, side, rng:NextNumber(6, width - 4), 0), rng:NextNumber(0.8, 1.3), rng, propFolder)
+				elseif roll < 0.21 and boards < 16 then
 					local position, toward = onShoulder(i, side, rng:NextNumber(5, math.min(width - 3, 16)), 0)
-					penguin(position, toward, lifeFolder)
-					penguins += 1
-				elseif roll < 0.235 and snowmen < 6 then
+					surfboard(position, toward, lifeFolder)
+					boards += 1
+				elseif roll < 0.235 and castles < 6 then
 					local position, toward = onShoulder(i, side, rng:NextNumber(6, math.min(width - 3, 18)), 0)
-					snowman(position, toward, lifeFolder)
-					snowmen += 1
+					sandcastle(position, toward, lifeFolder)
+					castles += 1
 				end
 			end
 		end
 	end
 
-	-- Pingüinos y muñeco de nieve cerca de la salida (se ven desde la parrilla).
+	-- Tablas de surf y un castillo de arena cerca de la salida (se ven desde la parrilla).
 	local startIndex = math.floor(track.StartDistance / TrackLayout.Step) + 1
 	for k, offset in { -40, -10, 25 } do
 		for _, side in { -1, 1 } do
 			if shoulders[if side < 0 then "left" else "right"][startIndex + k] ~= nil then
 				local position, toward = onShoulder(startIndex, side, 9 + k * 3, offset)
-				penguin(position, toward, lifeFolder)
+				surfboard(position, toward, lifeFolder)
 			end
 		end
 	end
 	do
 		local position, toward = onShoulder(startIndex, 1, 14, -25)
-		snowman(position, toward, lifeFolder)
+		sandcastle(position, toward, lifeFolder)
 	end
 
-	-- 2) Suelo lejano, lagos y bosque abajo.
+	-- 2) Suelo lejano, lagunas y bosque abajo.
 	local groundY = bounds.groundY
 	local centerX, centerZ = (bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2
 	local spanX, spanZ = bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ
@@ -310,9 +342,9 @@ function Scenery.build(track)
 		local x = centerX + rng:NextNumber(-0.5, 0.5) * spanX
 		local z = centerZ + rng:NextNumber(-0.5, 0.5) * spanZ
 		table.insert(lakes, { x = x, z = z, r = diameter / 2 })
-		local rim = part("LakeShore", Vector3.new(1, diameter + 30, diameter + 30), CFrame.new(x, groundY + 0.15, z) * CFrame.Angles(0, 0, math.rad(90)), SNOW, Enum.Material.Snow, groundFolder)
+		local rim = part("LakeShore", Vector3.new(1, diameter + 30, diameter + 30), CFrame.new(x, groundY + 0.15, z) * CFrame.Angles(0, 0, math.rad(90)), SAND, Enum.Material.Sand, groundFolder)
 		rim.Shape = Enum.PartType.Cylinder
-		local water = part("Lake", Vector3.new(1, diameter, diameter), CFrame.new(x, groundY + 0.45, z) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(55, 140, 205), Enum.Material.Glass, groundFolder)
+		local water = part("Lake", Vector3.new(1, diameter, diameter), CFrame.new(x, groundY + 0.45, z) * CFrame.Angles(0, 0, math.rad(90)), TURQUOISE, Enum.Material.Glass, groundFolder)
 		water.Shape = Enum.PartType.Cylinder
 		water.Transparency = 0.2
 		water.Reflectance = 0.25
@@ -330,7 +362,7 @@ function Scenery.build(track)
 		local x = centerX + rng:NextNumber(-0.5, 0.5) * (spanX + 900)
 		local z = centerZ + rng:NextNumber(-0.5, 0.5) * (spanZ + 900)
 		if not inLake(x, z, 25) then
-			pine(Vector3.new(x, groundY, z), rng:NextNumber(2.2, 3.6), treeFolder)
+			tree(Vector3.new(x, groundY, z), rng:NextNumber(2.2, 3.6), treeFolder)
 		end
 	end
 	for _ = 1, 25 do
@@ -341,29 +373,29 @@ function Scenery.build(track)
 		end
 	end
 
-	-- 3) Pilares de hielo bajo la pista, donde queda alta sobre el suelo.
+	-- 3) Pilares de piedra bajo la pista, donde queda alta sobre el suelo.
 	for i = 1, count, PILLAR_EVERY do
 		local a = samples[i]
 		local top = a.y - track.FloorThickness
 		local height = top - groundY
 		if height > 8 then
-			local pillar = column("Pillar", height, 9, Vector3.new(a.x, groundY + height / 2, a.z), Color3.fromRGB(190, 225, 245), Enum.Material.Glacier, groundFolder)
+			local pillar = column("Pillar", height, 9, Vector3.new(a.x, groundY + height / 2, a.z), WARM_STONE, Enum.Material.Sandstone, groundFolder)
 			pillar.CastShadow = true
-			column("PillarCap", 3, 14, Vector3.new(a.x, top - 1.5, a.z), Color3.fromRGB(215, 235, 250), Enum.Material.Glacier, groundFolder)
+			column("PillarCap", 3, 14, Vector3.new(a.x, top - 1.5, a.z), SAND_LIGHT, Enum.Material.Sandstone, groundFolder)
 		end
 	end
 
-	-- 4) Colinas nevadas al fondo (esferas medio enterradas) y suelo muy ancho.
+	-- 4) Colinas verdes al fondo (esferas medio enterradas) y suelo muy ancho.
 	local radius = math.max(spanX, spanZ) / 2 + 750
 	for k = 1, 28 do
 		local angle = k / 28 * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
 		local diameter = rng:NextNumber(420, 900)
 		local distance = radius + rng:NextNumber(0, 400)
 		local height = rng:NextNumber(0.25, 0.45) * diameter
-		local hill = ball("Hill", diameter, Vector3.new(centerX + math.cos(angle) * distance, groundY + height - diameter / 2, centerZ + math.sin(angle) * distance), SNOW, Enum.Material.Snow, groundFolder)
+		local hill = ball("Hill", diameter, Vector3.new(centerX + math.cos(angle) * distance, groundY + height - diameter / 2, centerZ + math.sin(angle) * distance), GRASS, Enum.Material.Grass, groundFolder)
 		if k % 3 == 0 then
 			-- Cumbre rocosa asomando.
-			local peak = part("Peak", Vector3.new(diameter * 0.45, diameter * 0.35, diameter * 0.45), hill.CFrame * CFrame.new(0, diameter * 0.18, 0) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color3.fromRGB(170, 195, 220), Enum.Material.Glacier, groundFolder)
+			local peak = part("Peak", Vector3.new(diameter * 0.45, diameter * 0.35, diameter * 0.45), hill.CFrame * CFrame.new(0, diameter * 0.18, 0) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color3.fromRGB(196, 166, 124), Enum.Material.Sandstone, groundFolder)
 			peak.Shape = Enum.PartType.Ball
 		end
 	end
