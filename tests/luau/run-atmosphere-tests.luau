@@ -77,11 +77,9 @@ check("nivel gráfico 10: alto", Atmosphere.pickTier({ touch = false, qualityLev
 check("el nivel gráfico manda sobre el táctil", Atmosphere.pickTier({ touch = true, qualityLevel = 10 }) == "high")
 
 for name, tier in Atmosphere.Tiers do
-	check("el nivel " .. name .. " está completo", tier.BlendStep > 0 and tier.TrailLifetime > 0 and Atmosphere.TierLabels[name] ~= nil and tier.SparkleRate >= 0 and type(tier.Clouds) == "boolean")
+	check("el nivel " .. name .. " está completo", tier.BlendStep > 0 and tier.TrailLifetime > 0 and Atmosphere.TierLabels[name] ~= nil)
 end
 check("bajo no usa bloom, rayos ni faros", not Atmosphere.Tiers.low.Bloom and not Atmosphere.Tiers.low.SunRays and not Atmosphere.Tiers.low.BoatLights)
-check("bajo no usa nubes ni destellos", not Atmosphere.Tiers.low.Clouds and Atmosphere.Tiers.low.SparkleRate == 0)
-check("alto tiene más destellos que medio", Atmosphere.Tiers.high.SparkleRate > Atmosphere.Tiers.medium.SparkleRate)
 
 -- Bajada automática
 check("alto baja a medio", Atmosphere.lowerTier("high") == "medium")

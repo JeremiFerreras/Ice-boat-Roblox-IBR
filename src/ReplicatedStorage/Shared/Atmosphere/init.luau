@@ -10,32 +10,30 @@ local Atmosphere = {}
 -- Duración de un ciclo completo: día claro -> atardecer -> día claro (segundos).
 Atmosphere.CycleSeconds = 480
 
--- Paleta de fantasía: de día, pasteles lavanda y aqua; al atardecer, rosa y violeta mágicos.
 local DAY = {
 	Lighting = {
 		ClockTime = 10.5,
 		Brightness = 3,
-		ExposureCompensation = 0.1,
-		Ambient = { 110, 100, 150 },
-		OutdoorAmbient = { 150, 150, 210 },
-		ColorShiftTop = { 60, 30, 70 },
-		EnvironmentDiffuseScale = 0.9,
+		ExposureCompensation = 0,
+		Ambient = { 88, 98, 112 },
+		OutdoorAmbient = { 125, 140, 160 },
+		ColorShiftTop = { 0, 0, 0 },
+		EnvironmentDiffuseScale = 0.8,
 		-- Reflejos del entorno sobre el hielo: suaves, no espejo.
 		EnvironmentSpecularScale = 0.5,
-		ShadowSoftness = 0.25,
+		ShadowSoftness = 0.2,
 	},
 	Atmosphere = {
-		Density = 0.38,
-		Offset = 0.3,
-		Color = { 190, 175, 255 },
-		Decay = { 120, 200, 230 },
-		Glare = 0.25,
-		Haze = 1.6,
+		Density = 0.3,
+		Offset = 0.25,
+		Color = { 199, 215, 235 },
+		Decay = { 106, 112, 125 },
+		Glare = 0.1,
+		Haze = 1.2,
 	},
-	Clouds = { Cover = 0.5, Density = 0.55, Color = { 255, 235, 255 } },
-	Bloom = { Intensity = 0.45, Size = 30, Threshold = 1.4 },
-	ColorCorrection = { Brightness = 0, Contrast = 0.08, Saturation = 0.25, TintColor = { 245, 235, 255 } },
-	SunRays = { Intensity = 0.1, Spread = 0.65 },
+	Bloom = { Intensity = 0.25, Size = 24, Threshold = 1.8 },
+	ColorCorrection = { Brightness = 0, Contrast = 0.05, Saturation = 0.05, TintColor = { 255, 255, 255 } },
+	SunRays = { Intensity = 0.05, Spread = 0.6 },
 	-- Faros del bote: apagados de día, ligeros al atardecer.
 	Boat = { LightBrightness = 0 },
 }
@@ -44,32 +42,31 @@ local SUNSET = {
 	Lighting = {
 		ClockTime = 17.3,
 		Brightness = 2.4,
-		ExposureCompensation = 0.15,
-		Ambient = { 120, 80, 140 },
-		OutdoorAmbient = { 170, 110, 170 },
-		ColorShiftTop = { 140, 60, 90 },
-		EnvironmentDiffuseScale = 0.8,
+		ExposureCompensation = 0.1,
+		Ambient = { 96, 84, 92 },
+		OutdoorAmbient = { 150, 112, 105 },
+		ColorShiftTop = { 90, 45, 15 },
+		EnvironmentDiffuseScale = 0.7,
 		EnvironmentSpecularScale = 0.65,
-		ShadowSoftness = 0.4,
+		ShadowSoftness = 0.35,
 	},
 	Atmosphere = {
-		Density = 0.42,
-		Offset = 0.05,
-		Color = { 255, 140, 200 },
-		Decay = { 110, 60, 160 },
-		Glare = 0.7,
-		Haze = 2.2,
+		Density = 0.38,
+		Offset = 0.1,
+		Color = { 255, 190, 150 },
+		Decay = { 120, 80, 70 },
+		Glare = 0.5,
+		Haze = 1.8,
 	},
-	Clouds = { Cover = 0.6, Density = 0.65, Color = { 255, 170, 215 } },
-	Bloom = { Intensity = 0.7, Size = 36, Threshold = 1.2 },
-	ColorCorrection = { Brightness = 0, Contrast = 0.1, Saturation = 0.3, TintColor = { 255, 215, 240 } },
-	SunRays = { Intensity = 0.25, Spread = 0.85 },
+	Bloom = { Intensity = 0.45, Size = 30, Threshold = 1.5 },
+	ColorCorrection = { Brightness = 0, Contrast = 0.08, Saturation = 0.12, TintColor = { 255, 236, 215 } },
+	SunRays = { Intensity = 0.18, Spread = 0.8 },
 	Boat = { LightBrightness = 1.4 },
 }
 
 Atmosphere.Looks = { Day = DAY, Sunset = SUNSET }
 
--- Qué se activa en cada nivel. SparkleRate = destellos flotantes por segundo (0 = ninguno). BlendStep es cuánto debe cambiar la mezcla para volver a aplicar
+-- Qué se activa en cada nivel. BlendStep es cuánto debe cambiar la mezcla para volver a aplicar
 -- todas las propiedades (menos actualizaciones = menos trabajo en dispositivos flojos).
 Atmosphere.Tiers = {
 	low = {
@@ -77,8 +74,6 @@ Atmosphere.Tiers = {
 		Bloom = false,
 		ColorCorrection = true,
 		SunRays = false,
-		Clouds = false,
-		SparkleRate = 0,
 		BoatLights = false,
 		TrailLifetime = 0.45,
 		BlendStep = 0.01,
@@ -88,8 +83,6 @@ Atmosphere.Tiers = {
 		Bloom = true,
 		ColorCorrection = true,
 		SunRays = false,
-		Clouds = true,
-		SparkleRate = 12,
 		BoatLights = true,
 		TrailLifetime = 0.8,
 		BlendStep = 0.004,
@@ -99,8 +92,6 @@ Atmosphere.Tiers = {
 		Bloom = true,
 		ColorCorrection = true,
 		SunRays = true,
-		Clouds = true,
-		SparkleRate = 22,
 		BoatLights = true,
 		TrailLifetime = 1.1,
 		BlendStep = 0.002,

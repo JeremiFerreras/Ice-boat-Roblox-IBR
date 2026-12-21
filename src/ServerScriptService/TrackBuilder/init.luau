@@ -70,7 +70,7 @@ function TrackBuilder.build(boatConfig)
 					"Wall",
 					Vector3.new(WALL_THICKNESS, WALL_HEIGHT, length + 0.6),
 					CFrame.lookAt(mid, mid + (b - a)),
-					Color3.fromRGB(226, 228, 255),
+					Color3.fromRGB(215, 235, 250),
 					walls
 				)
 				wall.Material = Enum.Material.SmoothPlastic
