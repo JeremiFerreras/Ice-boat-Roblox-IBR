@@ -1,12 +1,15 @@
 -- Construye el circuito de hielo a partir de TrackLayout: suelo en tramos inclinados, muros
--- rebotantes a ambos lados, marcas de frenado antes de la horquilla y la parrilla de salida.
+-- rebotantes a ambos lados (bajos a la vista, con la colisión de siempre), marcas de frenado antes de la horquilla y la parrilla de salida.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TrackLayout = require(ReplicatedStorage.Shared.TrackLayout)
 
 local TrackBuilder = {}
 
+-- Los muros se ven bajos pero chocan como siempre: la colisión mide WALL_HEIGHT (invisible) y lo que se
+-- ve mide WALL_VISIBLE_HEIGHT. Para cambiar el aspecto basta con tocar la segunda; la primera es la física.
 local WALL_HEIGHT = 14
+local WALL_VISIBLE_HEIGHT = 5
 local WALL_THICKNESS = 3
 local FLOOR_THICKNESS = 3
 local START_DISTANCE = 250 -- línea de salida, en studs desde el inicio del primer sector
@@ -59,8 +62,11 @@ function TrackBuilder.build(boatConfig)
 	floors.Name = "Floor" -- el cliente lanza rayos solo contra esta carpeta para medir la pendiente
 	floors.Parent = folder
 	local walls = Instance.new("Folder")
-	walls.Name = "Walls"
+	walls.Name = "Walls" -- colisión de los muros (invisible)
 	walls.Parent = folder
+	local wallLooks = Instance.new("Folder")
+	wallLooks.Name = "WallLooks" -- lo que se ve de los muros: solo decoración, sin colisión
+	wallLooks.Parent = folder
 	local marks = Instance.new("Folder")
 	marks.Name = "Marks"
 	marks.Parent = folder
@@ -133,15 +139,33 @@ function TrackBuilder.build(boatConfig)
 					color = if math.floor(i / 3) % 2 == 0 then RED else WHITE
 				end
 			end
+			local length = (eb - ea).Magnitude + WALL_THICKNESS
+
+			-- Colisión: misma forma y altura de siempre, pero invisible.
 			local wall = newPart(
 				"Wall",
-				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, (eb - ea).Magnitude + WALL_THICKNESS),
+				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, length),
 				CFrame.lookAt(wallMid, wallMid + (eb - ea)),
 				color,
 				walls
 			)
-			wall.Material = if color == WALL then Enum.Material.Sandstone else Enum.Material.SmoothPlastic
+			wall.Transparency = 1
+			wall.CastShadow = false
 			wall.CustomPhysicalProperties = wallProps
+
+			-- Lo que se ve: mismo trazado y misma base, mucho más bajo, sin colisión.
+			local lookMid = (ea + eb) / 2 + Vector3.new(0, WALL_VISIBLE_HEIGHT / 2 - 1, 0)
+			local look = newPart(
+				"WallLook",
+				Vector3.new(WALL_THICKNESS, WALL_VISIBLE_HEIGHT, length),
+				CFrame.lookAt(lookMid, lookMid + (eb - ea)),
+				color,
+				wallLooks
+			)
+			look.Material = if color == WALL then Enum.Material.Sandstone else Enum.Material.SmoothPlastic
+			look.CanCollide = false
+			look.CanQuery = false
+			look.CanTouch = false
 		end
 	end
 
