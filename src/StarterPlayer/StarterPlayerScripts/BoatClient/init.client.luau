@@ -68,6 +68,7 @@ end
 local curUp = Vector3.yAxis
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
+rayParams.CollisionGroup = "TrackFloor" -- un rayo solo ve piezas que colisionan con su grupo
 
 -- Suelo bajo el bote (resultado del rayo), o nil si está en el aire.
 local function groundHit(hull: BasePart): RaycastResult?
@@ -100,7 +101,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if announcedHull ~= hull then
 		announcedHull = hull
-		lastGround = nil
+		lastGround = hull.CFrame -- punto de recuperación inicial (la parrilla)
 		airTime = 0
 		readyRemote:FireServer() -- el servidor suelta el bote (nace anclado)
 	end

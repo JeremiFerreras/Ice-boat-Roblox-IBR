@@ -32,7 +32,7 @@
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "02b177ce72b68a3281b63522d47c7ce53a74669c4546150eeef976583be7d067"
+      "sha256": "0f3b81061dade913db76eb554a67f8325a959327be8352270d9a65e28cea59c3"
     },
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
@@ -52,7 +52,7 @@
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "0c56f5ca8e6066a4a9cdabd06188bc47ccf1821b6fec0105d6bfe45c888cf5d0"
+      "sha256": "eb3b3f11e04f35178b55baefcc5cfcedefd8d5af80f1393af560b74b04415382"
     },
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/SnowClient/init.client.luau",

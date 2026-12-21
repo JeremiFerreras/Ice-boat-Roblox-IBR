@@ -24,7 +24,8 @@ PhysicsService:CollisionGroupSetCollidable("Riders", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Boats", false)
 PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Riders", false)
 PhysicsService:CollisionGroupSetCollidable("TrackFloor", "Default", false)
-PhysicsService:CollisionGroupSetCollidable("TrackFloor", "TrackFloor", false)
+-- Entre sí sí "colisionan" (están ancladas): así el rayo del cliente, que usa este grupo, las ve.
+PhysicsService:CollisionGroupSetCollidable("TrackFloor", "TrackFloor", true)
 
 local function makeRider(character: Model)
 	for _, descendant in character:GetDescendants() do
