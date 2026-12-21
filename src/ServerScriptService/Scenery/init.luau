@@ -104,8 +104,31 @@ local function bushyTree(position: Vector3, scale: number, parent: Instance)
 	ball("Leaves", 5.5 * scale, crown + Vector3.new(-2.2 * scale, 0.6 * scale, -1.4 * scale), LEAF, Enum.Material.Grass, parent)
 end
 
+local FLOWER_COLORS = { CORAL, SUN, WHITE, Color3.fromRGB(236, 120, 170), Color3.fromRGB(150, 110, 220) }
+
+-- Mancha de césped con unas flores alrededor del pie de un árbol (la posición decide los colores).
+local function grassPatch(position: Vector3, scale: number, parent: Instance)
+	column("GrassPatch", 0.2, 7.5 * scale, position + Vector3.new(0, 0.1, 0), GRASS, Enum.Material.Grass, parent)
+	for k = 1, 5 do
+		local angle = (position.X * 3 + position.Z * 5 + k * 1.26) % 6.28
+		local distance = (2.2 + (k % 3) * 0.9) * scale
+		ball(
+			"Flower",
+			0.55,
+			position + Vector3.new(math.cos(angle) * distance, 0.45, math.sin(angle) * distance),
+			FLOWER_COLORS[(math.floor(position.X + position.Z) + k) % #FLOWER_COLORS + 1],
+			Enum.Material.SmoothPlastic,
+			parent
+		)
+	end
+end
+
 -- Palmeras y árboles frondosos (2 de cada 3 son palmeras; se reparte por la posición, sin azar).
-local function tree(position: Vector3, scale: number, parent: Instance)
+-- `detailed` añade césped y flores al pie (solo para los árboles cercanos a la pista).
+local function tree(position: Vector3, scale: number, parent: Instance, detailed: boolean?)
+	if detailed then
+		grassPatch(position, scale, parent)
+	end
 	if math.floor(position.X + position.Z) % 3 == 0 then
 		bushyTree(position, scale, parent)
 	else
@@ -236,6 +259,13 @@ local function lighting()
 	local rays = ensure("SunRaysEffect", "IceRays") :: SunRaysEffect
 	rays.Intensity = 0.08
 	rays.Spread = 0.6
+
+	-- Nubes de verano: pocas, blancas y esponjosas.
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.45
+	clouds.Density = 0.6
+	clouds.Color = Color3.fromRGB(255, 255, 255)
+	clouds.Parent = workspace.Terrain
 end
 
 function Scenery.build(track)
@@ -273,7 +303,7 @@ function Scenery.build(track)
 				local eb = pb + Vector3.new(-b.dz, 0, b.dx) * side * offsetB + Vector3.new(0, -0.25, 0)
 				local mid = (ea + eb) / 2
 				local length = (eb - ea).Magnitude + 1
-				local slab = part("Shoulder", Vector3.new(w, 3, length), CFrame.lookAt(mid, mid + (eb - ea)) * CFrame.new(0, -1.5, 0), SAND, Enum.Material.Sand, shoulderFolder)
+				part("Shoulder", Vector3.new(w, 3, length), CFrame.lookAt(mid, mid + (eb - ea)) * CFrame.new(0, -1.5, 0), SAND, Enum.Material.Sand, shoulderFolder)
 			end
 		end
 	end
@@ -296,7 +326,7 @@ function Scenery.build(track)
 				if rng:NextNumber() < 0.42 then
 					local lateral = rng:NextNumber(8, math.max(9, width - 5))
 					local position = onShoulder(i, side, lateral, rng:NextNumber(-6, 6))
-					tree(position, rng:NextNumber(0.9, 1.5), treeFolder)
+					tree(position, rng:NextNumber(0.9, 1.5), treeFolder, true)
 				end
 				local roll = rng:NextNumber()
 				if roll < 0.10 then

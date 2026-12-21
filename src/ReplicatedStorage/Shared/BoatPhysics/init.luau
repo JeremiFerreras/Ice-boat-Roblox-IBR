@@ -52,6 +52,17 @@ function BoatPhysics.tangentVertical(nx: number, ny: number, nz: number, vx: num
 	return -(nx * vx + nz * vz) / ny
 end
 
+-- Pad de impulso: empuja hacia delante hasta PadSpeed (nunca frena si ya se va más rápido) para que
+-- las subidas no hagan perder el impulso. Devuelve vx, vz nuevos.
+function BoatPhysics.padBoost(vx: number, vz: number, fx: number, fz: number, dt: number, p): (number, number)
+	local vf = vx * fx + vz * fz
+	if vf >= p.PadSpeed then
+		return vx, vz
+	end
+	local gain = math.min(p.PadAcceleration * dt, p.PadSpeed - vf)
+	return vx + fx * gain, vz + fz * gain
+end
+
 -- Un paso de simulación.
 --   vx, vz     velocidad horizontal actual del bote
 --   yawRate    velocidad de giro actual (rad/s, positivo = antihorario visto desde arriba)

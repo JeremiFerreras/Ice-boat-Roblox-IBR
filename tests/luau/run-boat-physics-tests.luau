@@ -169,3 +169,38 @@ do
 	check("parado en la rampa, al acelerar arranca hacia arriba", standing > 10)
 	print(string.format("info: velocidad subiendo 12 s a 11° desde 5 studs/s: %.1f", vx))
 end
+
+-- Pads de impulso: empujan hasta PadSpeed y nunca frenan.
+do
+	local vx, vz = 50, 0
+	for _ = 1, 60 * 0.3 do
+		vx, vz = BoatPhysics.padBoost(vx, vz, 1, 0, DT, P)
+	end
+	check("un pad sube la velocidad de 50 a más de 65 en 0,3 s", vx > 65 and vx <= P.PadSpeed + 1e-9)
+	local fx, fz = BoatPhysics.padBoost(90, 0, 1, 0, DT, P)
+	check("un pad no frena si ya se va más rápido que PadSpeed", fx == 90 and fz == 0)
+	local gx, gz = BoatPhysics.padBoost(30, 30, 0.7071, 0.7071, DT, P)
+	check("el pad empuja en la dirección del morro", gx > 30 and gz > 30 and math.abs((gx - 30) - (gz - 30)) < 0.01)
+end
+
+-- Subida con pads: en la subida más larga (sin turbo) el bote mantiene el impulso de la bajada.
+do
+	local angle = math.rad(7.1) -- pendiente máxima de la Subida
+	local nx, ny = -math.sin(angle), math.cos(angle)
+	local function climbWithPads(withPads)
+		local vx, vz, rate = 62, 0, 0
+		local lowest = math.huge
+		for frame = 1, 60 * 8 do
+			local ax, az = BoatPhysics.slopeAcceleration(nx, ny, 0, 196.2, P.SlopeGravity)
+			vx, vz, rate = BoatPhysics.step(vx + ax * DT, vz + az * DT, rate, 1, 0, 1, 0, false, 0, DT, P)
+			-- un pad cada 1,6 s (unos 100 studs) durante 0,25 s
+			if withPads and (frame % 96) < 15 then
+				vx, vz = BoatPhysics.padBoost(vx, vz, 1, 0, DT, P)
+			end
+			lowest = math.min(lowest, vx)
+		end
+		return lowest
+	end
+	check("con pads la velocidad mínima en la subida es mayor que sin ellos", climbWithPads(true) > climbWithPads(false))
+	check("la subida suave no frena por debajo de 50 studs/s con pads", climbWithPads(true) > 50)
+end

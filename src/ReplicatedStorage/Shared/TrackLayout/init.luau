@@ -30,9 +30,9 @@ TrackLayout.Sectors = {
 	{ name = "Esse derecha", kind = "arc", radius = 130, angle = 40.3, width = 56 },
 	{ name = "Descenso", kind = "straight", length = 380, rise = -48, width = 64 },
 	{ name = "Horquilla", kind = "arc", radius = 52, angle = 180, width = 78 },
-	{ name = "Subida", kind = "straight", length = 360, rise = 46, width = 64 },
-	{ name = "Cima", kind = "arc", radius = 110, angle = -64.7, width = 58 },
-	{ name = "Estrecho", kind = "straight", length = 260, width = 40 },
+	{ name = "Subida", kind = "straight", length = 360, rise = 30, width = 64 },
+	{ name = "Cima", kind = "arc", radius = 110, angle = -64.7, rise = 6, width = 58 },
+	{ name = "Estrecho", kind = "straight", length = 260, rise = 10, width = 40 },
 	{ name = "Carrusel", kind = "arc", radius = 95, angle = -123.4, rise = -10, width = 56 },
 	{ name = "Loma", kind = "straight", length = 220, rise = 12, width = 56 },
 	{ name = "Barrido 2", kind = "arc", radius = 140, angle = 110.1, width = 60 },
@@ -41,6 +41,15 @@ TrackLayout.Sectors = {
 	{ name = "Colina subida", kind = "straight", length = 263.15, rise = 10, width = 60 },
 	{ name = "Colina bajada", kind = "straight", length = 263.15, rise = -10, width = 60 },
 	{ name = "Giro final", kind = "arc", radius = 90, width = 60 }, -- sin ángulo: cierra la vuelta
+}
+
+-- Pads de impulso: solo en subidas. Dan un empujón hacia delante para no perder el impulso que
+-- dejó la bajada. `fractions` = posición dentro del sector (0 = inicio, 1 = final).
+TrackLayout.Pads = {
+	{ sector = "Subida", fractions = { 0.2, 0.45, 0.7 } },
+	{ sector = "Estrecho", fractions = { 0.4 } },
+	{ sector = "Loma", fractions = { 0.5 } },
+	{ sector = "Colina subida", fractions = { 0.5 } },
 }
 
 local function smoothstep(t: number): number
@@ -121,6 +130,7 @@ function TrackLayout.frameAt(layout, distance: number)
 	local span = if b.s > a.s then b.s - a.s else layout.length - a.s
 	local t = math.clamp((distance - a.s) / span, 0, 1)
 	return {
+		slope = lerp(a.slope, b.slope, t),
 		x = lerp(a.x, b.x, t),
 		y = lerp(a.y, b.y, t),
 		z = lerp(a.z, b.z, t),
@@ -130,19 +140,46 @@ function TrackLayout.frameAt(layout, distance: number)
 	}
 end
 
--- Distancia desde la salida hasta el inicio de un sector por nombre.
-function TrackLayout.sectorStart(layout, name: string): number?
-	local names = {}
+-- Inicio y largo (studs) de un sector por nombre.
+function TrackLayout.sectorRange(layout, name: string): (number?, number?)
+	local index
 	for i, sector in TrackLayout.Sectors do
-		names[sector.name] = i
-	end
-	local index = names[name]
-	for _, sample in layout.samples do
-		if sample.sector == index then
-			return sample.s
+		if sector.name == name then
+			index = i
 		end
 	end
-	return nil
+	local first, last
+	for _, sample in layout.samples do
+		if sample.sector == index then
+			first = first or sample.s
+			last = sample.s
+		end
+	end
+	if not first then
+		return nil, nil
+	end
+	local nextStart = if index < #TrackLayout.Sectors then TrackLayout.sectorRange(layout, TrackLayout.Sectors[index + 1].name) else layout.length
+	return first, (nextStart or layout.length) - first
+end
+
+-- Distancia desde la salida hasta el inicio de un sector por nombre.
+function TrackLayout.sectorStart(layout, name: string): number?
+	local start = TrackLayout.sectorRange(layout, name)
+	return start
+end
+
+-- Distancias (desde la salida) del centro de cada pad de impulso.
+function TrackLayout.padDistances(layout): { number }
+	local distances = {}
+	for _, pad in TrackLayout.Pads do
+		local start, length = TrackLayout.sectorRange(layout, pad.sector)
+		if start and length then
+			for _, fraction in pad.fractions do
+				table.insert(distances, start + length * fraction)
+			end
+		end
+	end
+	return distances
 end
 
 -- Ancho libre para decoración (banco de nieve) a cada lado del circuito, muestra a muestra, sin

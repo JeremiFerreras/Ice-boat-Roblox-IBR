@@ -87,6 +87,20 @@ end
 
 -- El suelo del circuito no tiene colisión con los botes: el bote flota a HoverHeight del suelo y lo
 -- sigue con rayos. Así no hay falsos choques en las juntas entre piezas del suelo.
+local padParams = OverlapParams.new()
+padParams.FilterType = Enum.RaycastFilterType.Include
+
+-- ¿Está el bote encima de un pad de impulso?
+local function onPad(hull: BasePart): boolean
+	local track = workspace:FindFirstChild("Track")
+	local pads = track and track:FindFirstChild("Pads")
+	if not pads then
+		return false
+	end
+	padParams.FilterDescendantsInstances = { pads }
+	return #workspace:GetPartBoundsInBox(hull.CFrame, Vector3.new(3, 8, 6), padParams) > 0
+end
+
 local readyRemote = ReplicatedStorage:WaitForChild("BoatReady")
 local announcedHull: BasePart? = nil
 local lastGround: CFrame? = nil
@@ -149,6 +163,9 @@ RunService.Heartbeat:Connect(function(dt)
 			dt,
 			P
 		)
+		if onPad(hull) then
+			vx, vz = BoatPhysics.padBoost(vx, vz, flat.X, flat.Z, dt, P)
+		end
 		local vy = BoatPhysics.tangentVertical(normal.X, normal.Y, normal.Z, vx, vz)
 		-- Muelle hacia la altura de flotación: la velocidad vertical corrige el error de altura.
 		local height = (hull.Position - hit.Position):Dot(normal)

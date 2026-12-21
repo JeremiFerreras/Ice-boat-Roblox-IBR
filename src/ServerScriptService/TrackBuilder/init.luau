@@ -18,7 +18,10 @@ local GRID_SPACING = 18
 local GRID_OFFSET = 16
 local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas coral y blancas
 
-local ICE = Color3.fromRGB(120, 214, 226) -- hielo cristalino turquesa
+local ICE = Color3.fromRGB(198, 234, 244) -- hielo claro y limpio (casi blanco azulado)
+local ICE_FROST = Color3.fromRGB(222, 244, 250) -- franjas de escarcha, algo más blancas
+local PAD = Color3.fromRGB(38, 40, 58)
+local PAD_GLOW = Color3.fromRGB(255, 214, 64)
 local WALL = Color3.fromRGB(240, 224, 186) -- muros de arena clara
 local RED = Color3.fromRGB(240, 112, 72) -- coral (franjas de curva y de frenado)
 local WHITE = Color3.fromRGB(250, 248, 240)
@@ -76,6 +79,7 @@ function TrackBuilder.build(boatConfig)
 	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 400)
 	local wallProps = PhysicalProperties.new(1, 0, boatConfig.Bounciness, 1, 100)
 
+	local iceRng = Random.new(777)
 	local minY, minX, maxX, minZ, maxZ = math.huge, math.huge, -math.huge, math.huge, -math.huge
 
 	for i, a in samples do
@@ -101,6 +105,41 @@ function TrackBuilder.build(boatConfig)
 		floor.Material = Enum.Material.Ice
 		floor.CollisionGroup = "TrackFloor" -- los botes no chocan con el suelo: lo siguen con rayos (sin falsos choques en las juntas)
 		floor.CustomPhysicalProperties = iceProps
+		floor.Reflectance = 0.08 -- brillo suave de hielo pulido
+
+		-- Hielo "limpio": base clara y uniforme (el color no varía entre piezas: se solapan) con franjas
+		-- de escarcha translúcidas y grietas finas encima, repartidas sin patrón visible.
+		if i % 5 == 0 then
+			local frostWidth = a.width * iceRng:NextNumber(0.25, 0.6)
+			local lateral = iceRng:NextNumber(-0.5, 0.5) * (a.width - frostWidth)
+			local frost = newPart(
+				"Frost",
+				Vector3.new(frostWidth, 0.04, iceRng:NextNumber(14, 30)),
+				aim * CFrame.new(lateral, 0.04, 0),
+				ICE_FROST,
+				marks
+			)
+			frost.Transparency = 0.55
+			frost.Material = Enum.Material.Glass
+			frost.CanCollide = false
+			frost.CanQuery = false
+			frost.CanTouch = false
+			frost.CastShadow = false
+		end
+		if i % 6 == 0 then
+			local crack = newPart(
+				"Crack",
+				Vector3.new(0.16, 0.04, iceRng:NextNumber(7, 16)),
+				aim * CFrame.new(iceRng:NextNumber(-0.42, 0.42) * a.width, 0.045, 0) * CFrame.Angles(0, math.rad(iceRng:NextNumber(-40, 40)), 0),
+				Color3.fromRGB(245, 253, 255),
+				marks
+			)
+			crack.Transparency = 0.2
+			crack.CanCollide = false
+			crack.CanQuery = false
+			crack.CanTouch = false
+			crack.CastShadow = false
+		end
 
 		-- Líneas de borde discontinuas (cada dos muestras) y raya central (cada cuatro): dan referencia de
 		-- velocidad y de por dónde va la trazada.
@@ -185,6 +224,40 @@ function TrackBuilder.build(boatConfig)
 				)
 				mark.CanCollide = false
 				mark.CanQuery = false
+			end
+		end
+	end
+
+	-- Pads de impulso (solo en subidas): base oscura con tres flechas luminosas hacia delante. La base es
+	-- la única pieza que "ve" el cliente para saber si está encima (CanQuery); no tiene colisión.
+	local pads = Instance.new("Folder")
+	pads.Name = "Pads"
+	pads.Parent = folder
+	local chevronAngle = math.rad(45)
+	for _, distance in TrackLayout.padDistances(layout) do
+		local frame = TrackLayout.frameAt(layout, distance)
+		local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
+		local aim = CFrame.lookAt(at, at + Vector3.new(frame.dx, frame.slope, frame.dz))
+		local base = newPart("Pad", Vector3.new(frame.width * boatConfig.PadWidthScale, 0.14, boatConfig.PadLength), aim, PAD, pads)
+		base.CanCollide = false
+		base.CanTouch = false
+		base.CastShadow = false
+		for _, zOffset in { 4.5, 0, -4.5 } do
+			for _, side in { -1, 1 } do
+				local barLength = 5
+				local center = Vector3.new(side * math.sin(chevronAngle) * barLength / 2, 0.1, zOffset - 1.5 + math.cos(chevronAngle) * barLength / 2)
+				local bar = newPart(
+					"PadArrow",
+					Vector3.new(0.9, 0.1, barLength),
+					aim * CFrame.new(center) * CFrame.Angles(0, side * chevronAngle, 0),
+					PAD_GLOW,
+					pads
+				)
+				bar.Material = Enum.Material.Neon
+				bar.CanCollide = false
+				bar.CanQuery = false
+				bar.CanTouch = false
+				bar.CastShadow = false
 			end
 		end
 	end

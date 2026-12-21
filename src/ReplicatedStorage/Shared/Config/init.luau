@@ -28,6 +28,12 @@ Config.Boat = {
 	BoostGripScale = 0.55, -- agarre lateral con turbo respecto al normal: más derrape
 	BoostBlendRate = 3, -- rapidez con la que entra y sale el turbo al pulsar/soltar Shift
 
+	-- Pads de impulso (solo en subidas): empujan hacia delante hasta PadSpeed sin frenar nunca
+	PadAcceleration = 110, -- studs/s² mientras se está encima
+	PadSpeed = 78, -- velocidad hasta la que empuja (por debajo del turbo, que llega a ~100)
+	PadLength = 16, -- largo del pad (studs)
+	PadWidthScale = 0.62, -- ancho del pad respecto al ancho de la pista
+
 	-- Pendientes: parte de la gravedad que actúa sobre el bote en una rampa (1 = hielo real, muy fuerte)
 	SlopeGravity = 0.2,
 	GroundRayLength = 8, -- rayo hacia abajo para detectar suelo y su inclinación

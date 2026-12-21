@@ -1,8 +1,8 @@
 {
-  "instances": 17,
+  "instances": 16,
   "classes": {
     "Folder": 1,
-    "LocalScript": 2,
+    "LocalScript": 1,
     "ModuleScript": 6,
     "ReplicatedStorage": 1,
     "Script": 1,
@@ -17,17 +17,17 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "a788f923cea28328814c9a739aceff24aa491125d518c57721af15cc1947c8a5"
+      "sha256": "2d87a6c66df38183b7276d689a51546b8c9c380cb1ce3512ea0dfccf615b375c"
     },
     {
       "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
       "className": "ModuleScript",
-      "sha256": "0763033917c83e9d78031b1ba669e945a3c95f838869be4627c7c5729e858635"
+      "sha256": "9e9f64f90ea3578a9f2b63d2e0d60a0732bb2b08e74b2d3dee61d8e0cd2cc62f"
     },
     {
       "path": "src/ReplicatedStorage/Shared/TrackLayout/init.luau",
       "className": "ModuleScript",
-      "sha256": "97f3213fd816769dc951eba4a1e0c49eb75f6d1665b719a6c74175e17cdf1f92"
+      "sha256": "8310520a852e443c38c47898b137413a69d120400b8456343704edca4bff403f"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
@@ -37,7 +37,7 @@
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "aecb1ff7f3c8901fedbef662008f426897eb5996d3be444a0bad9f800dd862e2"
+      "sha256": "6f0a58eb779d1949aa30110c69b5812410966169102df36bb4d5b65fd1b12eac"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
@@ -47,17 +47,12 @@
     {
       "path": "src/ServerScriptService/Scenery/init.luau",
       "className": "ModuleScript",
-      "sha256": "d3406c8cb2cbc5050a72e6912704ff882d7e7935ab2825c360c9353814f71e31"
+      "sha256": "110155169de1d39937c221ed3742424ab60a6b9bb0c7b95c0bb73492a5b1d37c"
     },
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "eb3b3f11e04f35178b55baefcc5cfcedefd8d5af80f1393af560b74b04415382"
-    },
-    {
-      "path": "src/StarterPlayer/StarterPlayerScripts/SnowClient/init.client.luau",
-      "className": "LocalScript",
-      "sha256": "2b5157e2cb9614420cd89de2cda5675c5eccfcf30b65755b024cff4e635c2197"
+      "sha256": "42ccc52c3134aa096d349d2dc13cf934a3415377647c47de4af9632cc50753ff"
     }
   ],
   "referents": {
@@ -76,7 +71,6 @@
     "RBX7": "src/StarterGui",
     "RBX8": "src/StarterPlayer",
     "RBX9": "src/StarterPlayer/StarterPlayerScripts",
-    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient",
-    "RBX16": "src/StarterPlayer/StarterPlayerScripts/SnowClient"
+    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient"
   }
 }

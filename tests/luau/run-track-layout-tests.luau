@@ -91,5 +91,23 @@ check("hay sitio para decorar la mayor parte del recorrido", covered > n * 1.2)
 check("los bancos de nieve no invaden otras partes del circuito", worst >= 10)
 check("los bancos no pasan del ancho máximo", widest <= 90)
 
+-- Subidas suaves (la gravedad de rampa frenaba demasiado): ninguna subida pasa de 7,5 grados; las
+-- bajadas sí llegan a ~11 para que den velocidad.
+local maxUp, maxDown = 0, 0
+for _, sample in samples do
+	maxUp = math.max(maxUp, sample.slope)
+	maxDown = math.max(maxDown, -sample.slope)
+end
+check("las subidas no pasan de 7,5 grados", math.deg(math.atan(maxUp)) <= 7.5)
+check("las bajadas siguen llegando a más de 10 grados", math.deg(math.atan(maxDown)) > 10)
+
+-- Los pads de impulso están en subidas y dentro de rectas.
+local pads = TrackLayout.padDistances(layout)
+check("hay 6 pads de impulso", #pads == 6)
+for _, distance in pads do
+	local frame = TrackLayout.frameAt(layout, distance)
+	check(string.format("el pad a %.0f studs está en una subida", distance), frame.slope > 0.03)
+end
+
 print(string.format("info: banco mínimo a otras partes %.0f, tramos con banco %d de %d", worst, covered, n * 2))
 print(string.format("info: largo %.0f, pendiente max %.1f°, radio min %.0f, hueco min %.0f", layout.length, math.deg(math.atan(maxSlope)), minRadius, minGap))
