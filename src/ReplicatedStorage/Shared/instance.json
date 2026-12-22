@@ -27,10 +27,12 @@
     "ReplicatedStorage/Shared/Maps",
     "ReplicatedStorage/Shared/RaceLogic",
     "ReplicatedStorage/Shared/Progress",
-    "ReplicatedStorage/Shared/RaceDirector"
+    "ReplicatedStorage/Shared/RaceDirector",
+    "ReplicatedStorage/Shared/BoatModel"
   ],
   "layout": [
     false,
+    true,
     true,
     true,
     true,

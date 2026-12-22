@@ -1,11 +1,18 @@
--- Construye el bote de un jugador con el aspecto del bote blanco del video: casco blanco angular,
--- costados inclinados, proa en punta y un respaldo alto con ranuras tras el asiento.
--- Solo el casco y la proa colisionan; el resto es decoración sin masa.
+-- Construye el bote de un jugador: barco negro de bloques con mástil y vela triangular en otros tonos de negro.
+-- Solo Hull y Bow colisionan (invisibles); el aspecto es decoración sin masa (ver BoatModel).
 local BoatBuilder = {}
 
-local WHITE = Color3.fromRGB(240, 240, 245)
-local GREY = Color3.fromRGB(205, 208, 218)
-local DARK = Color3.fromRGB(40, 40, 45)
+local BoatModel = require(game:GetService("ReplicatedStorage").Shared.BoatModel)
+
+local HULL = Color3.fromRGB(35, 35, 35)
+local SAIL = Color3.fromRGB(80, 80, 80) -- más claro para distinguir la vela del casco
+local MAST = Color3.fromRGB(15, 15, 15)
+local COLORS = { hull = HULL, sail = SAIL, mast = MAST }
+local PANEL_THICKNESS = 0.14
+
+local function vec(t): Vector3
+	return Vector3.new(t[1], t[2], t[3])
+end
 
 local HULL_SIZE = Vector3.new(4.6, 1.4, 8.4)
 local SEAT_OFFSET = CFrame.new(0, 0.95, 0.8)
@@ -35,7 +42,7 @@ local function decor(name: string, size: Vector3, cframe: CFrame, color: Color3,
 	return part
 end
 
--- Devuelve { Model, Hull, Seat }. `base` es la posición del casco sobre el hielo.
+-- Devuelve { Model, Hull, Seat }. base es la posición del casco sobre el hielo.
 function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Boat_" .. player.UserId
@@ -43,17 +50,19 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	local props = PhysicalProperties.new(0.7, 0, boatConfig.Bounciness, 1, 100)
 	local origin = base * CFrame.new(0, HULL_SIZE.Y / 2 + 0.05, 0)
 
-	local hull = newPart("Hull", HULL_SIZE, origin, WHITE, model)
+	local hull = newPart("Hull", HULL_SIZE, origin, HULL, model)
+	hull.Transparency = 1
 	hull.CustomPhysicalProperties = props
 
-	local bow = newPart("Bow", Vector3.new(3.25, HULL_SIZE.Y, 3.25), origin * BOW_OFFSET, WHITE, model)
+	local bow = newPart("Bow", Vector3.new(3.25, HULL_SIZE.Y, 3.25), origin * BOW_OFFSET, HULL, model)
+	bow.Transparency = 1
 	bow.CustomPhysicalProperties = props
 
 	local seat = Instance.new("Seat")
 	seat.Name = "Seat"
 	seat.Size = Vector3.new(2, 0.5, 2)
 	seat.CFrame = origin * SEAT_OFFSET
-	seat.Color = DARK
+	seat.Color = HULL
 	seat.Material = Enum.Material.SmoothPlastic
 	seat.CollisionGroup = "Boats"
 	seat.CanCollide = false
@@ -65,26 +74,35 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 		table.insert(welded, part)
 	end
 
-	-- Costados inclinados hacia fuera, como la borda angular del bote.
-	for _, side in { -1, 1 } do
-		add(decor(
-			"Side",
-			Vector3.new(0.5, 1.6, 7.4),
-			origin * CFrame.new(side * 2.45, 0.6, 0.2) * CFrame.Angles(0, 0, math.rad(-side * 22)),
-			WHITE,
-			model
-		))
-		add(decor("Rim", Vector3.new(0.35, 0.3, 6.6), origin * CFrame.new(side * 2.9, 1.3, 0.2), GREY, model))
+	for _, triangle in BoatModel.triangles do
+		for _, w in BoatModel.wedges(triangle[1], triangle[2], triangle[3], PANEL_THICKNESS) do
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = "Panel"
+			wedge.Size = vec(w.size)
+			wedge.CFrame = origin * CFrame.fromMatrix(vec(w.pos), vec(w.right), vec(w.up), vec(w.back))
+			wedge.Color = COLORS[triangle.color]
+			wedge.Material = Enum.Material.SmoothPlastic
+			wedge.CollisionGroup = "Boats"
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.CanTouch = false
+			wedge.Massless = true
+			wedge.Parent = model
+			add(wedge)
+		end
 	end
 
-	-- Cubierta delantera elevada y borde de proa.
-	add(decor("Deck", Vector3.new(3.8, 0.4, 3), origin * CFrame.new(0, 0.85, -2.6), GREY, model))
+	for _, box in BoatModel.boxes do
+		add(decor(box.name, vec(box.size), origin * CFrame.new(vec(box.pos)), COLORS[box.color], model))
+	end
 
-	-- Respaldo alto con ranuras, detrás del asiento y ligeramente inclinado.
-	local back = origin * CFrame.new(0, 1.0, 3.3) * CFrame.Angles(math.rad(-12), 0, 0)
-	add(decor("Backrest", Vector3.new(3.4, 3.4, 0.45), back * CFrame.new(0, 1.7, 0), WHITE, model))
-	for i = 0, 3 do
-		add(decor("Slat", Vector3.new(3.7, 0.22, 0.75), back * CFrame.new(0, 0.5 + i * 0.85, 0.1), GREY, model))
+	for _, stud in BoatModel.studs do
+		local part = decor("Stud", Vector3.new(0.2, 0.55, 0.55), origin, COLORS[stud.color], model)
+		part.Shape = Enum.PartType.Cylinder -- el eje del cilindro es X
+		part.Size = Vector3.new(0.2, 0.55, 0.55)
+		local turn = if stud.axis == "y" then CFrame.Angles(0, 0, math.rad(90)) else CFrame.identity
+		part.CFrame = origin * CFrame.new(vec(stud.pos)) * turn
+		add(part)
 	end
 
 	model.PrimaryPart = hull
