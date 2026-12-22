@@ -231,19 +231,28 @@ do
 	check("mantener D no deja el morro más allá de ~100°", worst < hard + math.rad(8))
 	check("el volante limitado nunca da la vuelta completa", worst < math.rad(120))
 
-	-- Cámara: sigue al morro de frente y se reorienta suavemente hacia delante al desviarse.
-	local fo, ff = P.CameraFollowAngle, P.CameraForwardAngle
-	local function camAngle(err)
-		local cx, cz = BoatPhysics.cameraDirection(1, 0, err, fo, ff)
-		return math.atan2(cz, cx)
+	-- Cámara: nunca se aparta más de CameraMaxYaw del rumbo del circuito.
+	local cx, cz = BoatPhysics.limitedDirection(1, 0, math.rad(170), P.CameraMaxYaw)
+	check("la cámara se queda a ≤70° aunque el bote mire hacia atrás", math.abs(math.atan2(cz, cx) - P.CameraMaxYaw) < 1e-6)
+	cx, cz = BoatPhysics.limitedDirection(0, 1, -0.3, P.CameraMaxYaw)
+	check("dentro del rango la cámara sigue al morro", math.abs(math.atan2(cz, cx) - (math.pi / 2 - 0.3)) < 1e-6)
+
+	-- Ayuda de giro: sin efecto dentro del margen, empuja hacia delante fuera de él.
+	local rs, rf, rr = P.RedirectStartAngle, P.RedirectFullAngle, P.RedirectRate
+	check("dentro del margen no hay ayuda", BoatPhysics.redirectYaw(rs - 0.1, rs, rf, rr) == 0)
+	check("bote a la derecha: la ayuda gira a la izquierda (+)", BoatPhysics.redirectYaw(rf, rs, rf, rr) == rr)
+	check("bote a la izquierda: la ayuda gira a la derecha (-)", BoatPhysics.redirectYaw(-rf, rs, rf, rr) == -rr)
+	check("la ayuda crece de forma continua", BoatPhysics.redirectYaw((rs + rf) / 2, rs, rf, rr) == rr / 2)
+
+	-- Un bote de espaldas (170°) vuelve solo hacia delante.
+	vx, vz, yaw, fx, fz = 30, 0, 0, math.cos(math.rad(170)), math.sin(math.rad(170))
+	for _ = 1, 60 * 8 do
+		local e = BoatPhysics.headingError(1, 0, fx, fz)
+		local steer = BoatPhysics.limitSteer(0, e, soft, hard)
+		vx, vz, yaw = BoatPhysics.step(vx, vz, yaw, fx, fz, 0, steer, false, 0, DT, P)
+		yaw += BoatPhysics.redirectYaw(e, rs, rf, rr)
+		local a = math.atan2(fz, fx) - yaw * DT
+		fx, fz = math.cos(a), math.sin(a)
 	end
-	check("de frente la cámara sigue al morro", math.abs(camAngle(0.3) - 0.3) < 1e-9)
-	check("de espaldas la cámara mira por el circuito", math.abs(camAngle(math.rad(170))) < 1e-9 and math.abs(camAngle(-math.rad(170))) < 1e-9)
-	local maxJump, prev = 0, camAngle(-math.pi)
-	for k = -180, 180 do
-		local a = camAngle(math.rad(k))
-		maxJump = math.max(maxJump, math.abs(a - prev))
-		prev = a
-	end
-	check("la transición de la cámara es continua (sin saltos)", maxJump < math.rad(4))
+	check("un bote de espaldas se reorienta solo a menos de 90° en 8 s", math.abs(BoatPhysics.headingError(1, 0, fx, fz)) < math.rad(90))
 end

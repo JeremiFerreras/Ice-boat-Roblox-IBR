@@ -159,15 +159,18 @@ function BoatPhysics.limitSteer(steer: number, err: number, soft: number, hard: 
 	return steer * factor
 end
 
--- Dirección (x, z) a la que mira la cámara. Con el bote más o menos de frente (|err| <= follow) sigue al
--- morro; al desviarse la cámara se va soltando poco a poco hasta mirar justo por el circuito
--- (|err| >= forward), sin saltos: así, si el bote queda de espaldas, la vista se reorienta hacia delante
--- sola y de forma suave en lugar de girar con él.
-function BoatPhysics.cameraDirection(dx: number, dz: number, err: number, follow: number, forward: number): (number, number)
-	local t = math.clamp((math.abs(err) - follow) / (forward - follow), 0, 1)
-	local weight = t * t * (3 - 2 * t) -- smoothstep
-	local theta = math.atan2(dz, dx) + err * (1 - weight)
+-- Dirección (x, z) del circuito girada hasta `err` rad, con `err` limitado a ±maxAngle.
+-- La cámara la usa para no darse la vuelta con el bote: se queda como siempre, fija al circuito.
+function BoatPhysics.limitedDirection(dx: number, dz: number, err: number, maxAngle: number): (number, number)
+	local theta = math.atan2(dz, dx) + math.clamp(err, -maxAngle, maxAngle)
 	return math.cos(theta), math.sin(theta)
+end
+
+-- Ayuda de giro (rad/s, + = antihorario) que reorienta el BOTE hacia delante cuando se desvía mucho del
+-- circuito: nada hasta `start`, y sube suavemente hasta `rate` en `full`. Es el margen del jugador.
+function BoatPhysics.redirectYaw(err: number, start: number, full: number, rate: number): number
+	local t = math.clamp((math.abs(err) - start) / (full - start), 0, 1)
+	return math.sign(err) * rate * t * t * (3 - 2 * t)
 end
 
 -- Despegue: el bote iba subiendo (`prevVy`, velocidad vertical tangente al suelo del frame anterior) y
