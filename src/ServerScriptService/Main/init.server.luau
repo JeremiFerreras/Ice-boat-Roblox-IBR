@@ -106,6 +106,32 @@ local function removeBoat(player: Player)
 	end
 end
 
+-- Seat:Sit puede coincidir con la muerte o sustitución del personaje. Valida el estado
+-- actual y protege la llamada ante esa pequeña carrera entre la comprobación y el motor.
+local function sitIfAlive(player: Player, character: Model, humanoid: Humanoid, boat): boolean
+	if player.Parent ~= Players or player.Character ~= character then
+		return false
+	end
+	if not humanoid:IsDescendantOf(character) or humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+		return false
+	end
+	if not (boat and boat.Model.Parent and boat.Seat.Parent) then
+		return false
+	end
+
+	local ok, err = pcall(function()
+		boat.Seat:Sit(humanoid)
+	end)
+	if not ok then
+		-- Solo informa de fallos inesperados; morir justo al sentarse es un caso normal.
+		if player.Character == character and humanoid:IsDescendantOf(character) and humanoid.Health > 0 and boat.Seat.Parent then
+			warn("[Boat] No se pudo sentar a " .. player.Name .. ": " .. tostring(err))
+		end
+		return false
+	end
+	return true
+end
+
 local function releaseBoat(player: Player)
 	local boat = boatOf[player]
 	if boat and boat.Hull.Parent and boat.Hull.Anchored then
@@ -130,7 +156,7 @@ local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 	-- Aparece directo en su bote.
 	boat.Hull.Anchored = true
 	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
-	boat.Seat:Sit(humanoid)
+	sitIfAlive(player, character, humanoid, boat)
 	task.delay(6, function() -- por si el cliente nunca avisa
 		if boatOf[player] == boat then
 			releaseBoat(player)
@@ -142,16 +168,26 @@ local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 		if active then
 			return
 		end
-		task.wait(0.25)
-		if boatOf[player] == boat and boat.Model.Parent and humanoid.Parent and humanoid.Health > 0 then
-			boat.Seat:Sit(humanoid)
-		end
+		task.delay(0.25, function()
+			-- Si ya volvió a sentarse durante la espera, no repitas la operación.
+			if humanoid.SeatPart == nil then
+				sitIfAlive(player, character, humanoid, boat)
+			end
+		end)
 	end)
 end
 
 local function onCharacter(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	local humanoidInstance = character:WaitForChild("Humanoid")
 	character:WaitForChild("HumanoidRootPart")
+	-- CharacterAdded puede quedar obsoleto si el jugador reaparece mientras esperamos.
+	if player.Character ~= character or not humanoidInstance:IsA("Humanoid") then
+		return
+	end
+	local humanoid = humanoidInstance :: Humanoid
+	if humanoid.Health <= 0 then
+		return
+	end
 	makeRider(character)
 	spawnBoat(player, character, humanoid)
 end

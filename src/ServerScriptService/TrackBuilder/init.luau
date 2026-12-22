@@ -89,7 +89,7 @@ function TrackBuilder.build(boatConfig, map, opts)
 
 	-- Sin fricción. La elasticidad del suelo pesa mucho para que el bote no rebote al caer o al cambiar
 	-- de pendiente; las paredes sí rebotan.
-	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 400)
+	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 100)
 	local wallProps = PhysicalProperties.new(1, 0, boatConfig.Bounciness, 1, 100)
 
 	local iceRng = Random.new(777)
