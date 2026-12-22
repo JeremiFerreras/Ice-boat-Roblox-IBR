@@ -142,4 +142,46 @@ function BoatPhysics.step(
 	return vf * fx + vs * sx, vf * fz + vs * sz, yawRate
 end
 
+-- Ángulo con signo (rad) entre el rumbo del circuito (dx, dz) y el morro (lx, lz).
+-- Positivo = el morro apunta a la derecha del circuito (el mismo sentido que girar con D).
+function BoatPhysics.headingError(dx: number, dz: number, lx: number, lz: number): number
+	return math.atan2(dx * lz - dz * lx, dx * lx + dz * lz)
+end
+
+-- Limita el giro del jugador para que no pueda apuntar el bote contra el sentido del circuito.
+-- Girar hacia donde ya se desvía se va apagando entre `soft` y `hard` (rad); girar de vuelta hacia
+-- delante siempre se permite. Los choques giran el bote con normalidad: esto solo filtra el volante.
+function BoatPhysics.limitSteer(steer: number, err: number, soft: number, hard: number): number
+	if steer * err <= 0 then
+		return steer
+	end
+	local factor = math.clamp((hard - math.abs(err)) / (hard - soft), 0, 1)
+	return steer * factor
+end
+
+-- Dirección (x, z) del circuito girada hasta `err` rad, con `err` limitado a ±maxAngle.
+-- La cámara la usa para no darse la vuelta con el bote.
+function BoatPhysics.limitedDirection(dx: number, dz: number, err: number, maxAngle: number): (number, number)
+	local theta = math.atan2(dz, dx) + math.clamp(err, -maxAngle, maxAngle)
+	return math.cos(theta), math.sin(theta)
+end
+
+-- Despegue: el bote iba subiendo (`prevVy`, velocidad vertical tangente al suelo del frame anterior) y
+-- el suelo de ahora cae o sube mucho menos (`tangentVy`). En una cresta suave la diferencia es pequeña;
+-- en el labio de una rampa de salto supera el umbral.
+function BoatPhysics.launched(prevVy: number, tangentVy: number, p): boolean
+	return prevVy - tangentVy > p.LaunchThreshold
+end
+
+-- Velocidad vertical a sumar cada frame en el aire para que el motor (que aplica la gravedad completa)
+-- deje una gravedad efectiva de AirGravityScale * g.
+function BoatPhysics.airLift(gravity: number, dt: number, p): number
+	return gravity * (1 - p.AirGravityScale) * dt
+end
+
+-- Aterrizaje: cerca del suelo (altura sobre él <= flotación + margen) y sin subir.
+function BoatPhysics.landed(heightAboveGround: number, vy: number, p): boolean
+	return heightAboveGround <= p.HoverHeight + p.LandingMargin and vy <= 0
+end
+
 return BoatPhysics

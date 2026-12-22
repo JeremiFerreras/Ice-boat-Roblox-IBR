@@ -1,9 +1,9 @@
 {
-  "instances": 16,
+  "instances": 17,
   "classes": {
     "Folder": 1,
     "LocalScript": 1,
-    "ModuleScript": 6,
+    "ModuleScript": 7,
     "ReplicatedStorage": 1,
     "Script": 1,
     "ServerScriptService": 1,
@@ -17,27 +17,32 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "2d87a6c66df38183b7276d689a51546b8c9c380cb1ce3512ea0dfccf615b375c"
+      "sha256": "109bf098c11ba14800fa2bbc459847415b0e06dc855af22ac6c3efd7577c4e05"
     },
     {
       "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
       "className": "ModuleScript",
-      "sha256": "9e9f64f90ea3578a9f2b63d2e0d60a0732bb2b08e74b2d3dee61d8e0cd2cc62f"
+      "sha256": "5ffca5721100b94c155356e10604680c4443c7fbc11274cdf1a610da448c9c48"
     },
     {
       "path": "src/ReplicatedStorage/Shared/TrackLayout/init.luau",
       "className": "ModuleScript",
-      "sha256": "8310520a852e443c38c47898b137413a69d120400b8456343704edca4bff403f"
+      "sha256": "75bcbbd851dafd943b2fde72f32cdef5cd59a892e5b29190270e751ce19703ca"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/Maps/init.luau",
+      "className": "ModuleScript",
+      "sha256": "afb620968f57f9db88f4ddbb67279da3c2f50b60fef81e242d3fc8157e564037"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "0f3b81061dade913db76eb554a67f8325a959327be8352270d9a65e28cea59c3"
+      "sha256": "da3f5e589a5a86ef14befb81d00ccf60c0b6b638b1c51689767e287ec1dc4948"
     },
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "6f0a58eb779d1949aa30110c69b5812410966169102df36bb4d5b65fd1b12eac"
+      "sha256": "19a71915aa0cf90926b2bbf8aaaaace7047b8dfc40d2ff8314a32cc3d9ddaa7e"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
@@ -47,12 +52,12 @@
     {
       "path": "src/ServerScriptService/Scenery/init.luau",
       "className": "ModuleScript",
-      "sha256": "110155169de1d39937c221ed3742424ab60a6b9bb0c7b95c0bb73492a5b1d37c"
+      "sha256": "936671aeafced254aade3e6f98e11efd7f8f3cef95e85f65f1a295a57555e51b"
     },
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "42ccc52c3134aa096d349d2dc13cf934a3415377647c47de4af9632cc50753ff"
+      "sha256": "e56fbd9666a925423aea86cd28203f8262a48c8ea743954c22eaab0cf2ffff81"
     }
   ],
   "referents": {
@@ -62,6 +67,7 @@
     "RBX3": "src/ReplicatedStorage/Shared/Config",
     "RBX10": "src/ReplicatedStorage/Shared/BoatPhysics",
     "RBX14": "src/ReplicatedStorage/Shared/TrackLayout",
+    "RBX17": "src/ReplicatedStorage/Shared/Maps",
     "RBX4": "src/ServerScriptService",
     "RBX5": "src/ServerScriptService/Main",
     "RBX11": "src/ServerScriptService/TrackBuilder",

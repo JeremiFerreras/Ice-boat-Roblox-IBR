@@ -28,6 +28,50 @@ local SUN = Color3.fromRGB(255, 204, 72)
 local TURQUOISE = Color3.fromRGB(46, 190, 204)
 local WARM_STONE = Color3.fromRGB(226, 204, 160)
 
+local FLOWER_COLORS, BOARD_COLORS
+
+-- Temas: cada mapa elige uno. `applyTheme` reasigna la paleta de arriba (las funciones de dibujo la leen
+-- al construir), así que el mismo código hace un mapa de verano o de atardecer.
+local THEMES = {
+	verano = {
+		colors = {
+			SAND = Color3.fromRGB(236, 216, 168), SAND_LIGHT = Color3.fromRGB(244, 228, 186), GRASS = Color3.fromRGB(104, 172, 84),
+			LEAF = Color3.fromRGB(52, 156, 76), LEAF_LIGHT = Color3.fromRGB(86, 182, 88), TRUNK = Color3.fromRGB(128, 92, 58),
+			ROCK = Color3.fromRGB(168, 156, 138), MOSS = Color3.fromRGB(96, 150, 82), CORAL = Color3.fromRGB(240, 112, 72),
+			SUN = Color3.fromRGB(255, 204, 72), TURQUOISE = Color3.fromRGB(46, 190, 204), WARM_STONE = Color3.fromRGB(226, 204, 160),
+		},
+		light = {
+			clock = 13.2, brightness = 3, ambient = Color3.fromRGB(150, 160, 175), atmColor = Color3.fromRGB(150, 195, 245),
+			atmDecay = Color3.fromRGB(235, 210, 165), density = 0.24, glare = 0.3, haze = 1.0, tint = Color3.fromRGB(255, 248, 236),
+			saturation = 0.2, rays = 0.08, cloudCover = 0.45, cloudColor = Color3.fromRGB(255, 255, 255),
+		},
+	},
+	atardecer = {
+		colors = {
+			SAND = Color3.fromRGB(214, 150, 104), SAND_LIGHT = Color3.fromRGB(232, 178, 130), GRASS = Color3.fromRGB(138, 128, 70),
+			LEAF = Color3.fromRGB(176, 108, 48), LEAF_LIGHT = Color3.fromRGB(216, 150, 62), TRUNK = Color3.fromRGB(96, 62, 44),
+			ROCK = Color3.fromRGB(150, 100, 86), MOSS = Color3.fromRGB(128, 112, 60), CORAL = Color3.fromRGB(204, 72, 72),
+			SUN = Color3.fromRGB(255, 170, 60), TURQUOISE = Color3.fromRGB(78, 120, 190), WARM_STONE = Color3.fromRGB(190, 120, 92),
+		},
+		light = {
+			clock = 17.7, brightness = 2.4, ambient = Color3.fromRGB(170, 120, 112), atmColor = Color3.fromRGB(255, 176, 126),
+			atmDecay = Color3.fromRGB(255, 112, 72), density = 0.32, glare = 0.6, haze = 1.6, tint = Color3.fromRGB(255, 228, 204),
+			saturation = 0.25, rays = 0.2, cloudCover = 0.6, cloudColor = Color3.fromRGB(255, 190, 150),
+		},
+	},
+}
+local light = THEMES.verano.light
+
+local function applyTheme(name: string?)
+	local theme = THEMES[name or "verano"] or THEMES.verano
+	local c = theme.colors
+	SAND, SAND_LIGHT, GRASS, LEAF, LEAF_LIGHT, TRUNK = c.SAND, c.SAND_LIGHT, c.GRASS, c.LEAF, c.LEAF_LIGHT, c.TRUNK
+	ROCK, MOSS, CORAL, SUN, TURQUOISE, WARM_STONE = c.ROCK, c.MOSS, c.CORAL, c.SUN, c.TURQUOISE, c.WARM_STONE
+	FLOWER_COLORS = { CORAL, SUN, WHITE, Color3.fromRGB(236, 120, 170), Color3.fromRGB(150, 110, 220) }
+	BOARD_COLORS = { TURQUOISE, CORAL, SUN, Color3.fromRGB(120, 210, 150) }
+	light = theme.light
+end
+
 local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -104,7 +148,7 @@ local function bushyTree(position: Vector3, scale: number, parent: Instance)
 	ball("Leaves", 5.5 * scale, crown + Vector3.new(-2.2 * scale, 0.6 * scale, -1.4 * scale), LEAF, Enum.Material.Grass, parent)
 end
 
-local FLOWER_COLORS = { CORAL, SUN, WHITE, Color3.fromRGB(236, 120, 170), Color3.fromRGB(150, 110, 220) }
+FLOWER_COLORS = { CORAL, SUN, WHITE, Color3.fromRGB(236, 120, 170), Color3.fromRGB(150, 110, 220) }
 
 -- Mancha de césped con unas flores alrededor del pie de un árbol (la posición decide los colores).
 local function grassPatch(position: Vector3, scale: number, parent: Instance)
@@ -160,7 +204,7 @@ local function umbrella(position: Vector3, scale: number, rng: Random, parent: I
 	part("Towel", Vector3.new(3 * scale, 0.12, 6 * scale), CFrame.new(position + Vector3.new(2.5 * scale, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), color, Enum.Material.Fabric, parent)
 end
 
-local BOARD_COLORS = { TURQUOISE, CORAL, SUN, Color3.fromRGB(120, 210, 150) }
+BOARD_COLORS = { TURQUOISE, CORAL, SUN, Color3.fromRGB(120, 210, 150) }
 
 -- Tabla de surf clavada en la arena, algo inclinada, mirando hacia `facing`.
 local function surfboard(position: Vector3, facing: Vector3, parent: Instance)
@@ -232,24 +276,24 @@ local function lighting()
 	end
 
 	-- Verano: sol alto, cielo azul intenso, bruma cálida en el horizonte, colores vivos.
-	Lighting.ClockTime = 13.2
-	Lighting.Brightness = 3
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 160, 175)
+	Lighting.ClockTime = light.clock
+	Lighting.Brightness = light.brightness
+	Lighting.OutdoorAmbient = light.ambient
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 
 	local atmosphere = ensure("Atmosphere", "IceAtmosphere") :: Atmosphere
-	atmosphere.Density = 0.24
+	atmosphere.Density = light.density
 	atmosphere.Offset = 0.15
-	atmosphere.Color = Color3.fromRGB(150, 195, 245)
-	atmosphere.Decay = Color3.fromRGB(235, 210, 165)
-	atmosphere.Glare = 0.3
-	atmosphere.Haze = 1.0
+	atmosphere.Color = light.atmColor
+	atmosphere.Decay = light.atmDecay
+	atmosphere.Glare = light.glare
+	atmosphere.Haze = light.haze
 
 	local color = ensure("ColorCorrectionEffect", "IceColor") :: ColorCorrectionEffect
-	color.Saturation = 0.2
+	color.Saturation = light.saturation
 	color.Contrast = 0.06
-	color.TintColor = Color3.fromRGB(255, 248, 236)
+	color.TintColor = light.tint
 
 	local bloom = ensure("BloomEffect", "IceBloom") :: BloomEffect
 	bloom.Intensity = 0.3
@@ -257,14 +301,14 @@ local function lighting()
 	bloom.Threshold = 1.6
 
 	local rays = ensure("SunRaysEffect", "IceRays") :: SunRaysEffect
-	rays.Intensity = 0.08
+	rays.Intensity = light.rays
 	rays.Spread = 0.6
 
 	-- Nubes de verano: pocas, blancas y esponjosas.
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-	clouds.Cover = 0.45
+	clouds.Cover = light.cloudCover
 	clouds.Density = 0.6
-	clouds.Color = Color3.fromRGB(255, 255, 255)
+	clouds.Color = light.cloudColor
 	clouds.Parent = workspace.Terrain
 end
 
@@ -276,6 +320,7 @@ function Scenery.build(track)
 	local wall = track.WallThickness
 	local rng = Random.new(20261220)
 
+	applyTheme(track.Map and track.Map.theme)
 	lighting()
 
 	local root = folder("Scenery", workspace)

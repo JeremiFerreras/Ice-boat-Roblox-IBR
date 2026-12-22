@@ -111,3 +111,12 @@ end
 
 print(string.format("info: banco mínimo a otras partes %.0f, tramos con banco %d de %d", worst, covered, n * 2))
 print(string.format("info: largo %.0f, pendiente max %.1f°, radio min %.0f, hueco min %.0f", layout.length, math.deg(math.atan(maxSlope)), minRadius, minGap))
+
+do
+	local layout = TrackLayout.generate()
+	local n = #layout.samples
+	check("nearestIndex encuentra la muestra exacta", TrackLayout.nearestIndex(layout, layout.samples[100].x, layout.samples[100].z) == 100)
+	check("con pista cerca de la muestra anterior usa la ventana", TrackLayout.nearestIndex(layout, layout.samples[120].x, layout.samples[120].z, 100) == 120)
+	check("con pista lejos de la ventana repite la búsqueda completa", TrackLayout.nearestIndex(layout, layout.samples[600].x, layout.samples[600].z, 100) == 600)
+	check("la ventana da la vuelta al llegar a la meta", TrackLayout.nearestIndex(layout, layout.samples[3].x, layout.samples[3].z, n - 5) == 3)
+end

@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local BoatPhysics = require(ReplicatedStorage.Shared.BoatPhysics)
+local TrackLayout = require(ReplicatedStorage.Shared.TrackLayout)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 
 local P = Config.Boat
 local player = Players.LocalPlayer
@@ -71,15 +73,16 @@ rayParams.FilterType = Enum.RaycastFilterType.Include
 rayParams.CollisionGroup = "TrackFloor" -- un rayo solo ve piezas que colisionan con su grupo
 
 -- Suelo bajo el bote (resultado del rayo), o nil si está en el aire.
-local function groundHit(hull: BasePart): RaycastResult?
+local function groundHit(hull: BasePart, reach: number?): RaycastResult?
 	local track = workspace:FindFirstChild("Track")
 	local floor = track and track:FindFirstChild("Floor")
 	if not floor then
 		return nil
 	end
 	rayParams.FilterDescendantsInstances = { floor }
-	local result = workspace:Raycast(hull.Position + curUp * 2, -curUp * P.GroundRayLength, rayParams)
-	if result and result.Distance < P.GroundMaxDistance then
+	local limit = reach or P.GroundMaxDistance
+	local result = workspace:Raycast(hull.Position + curUp * 2, -curUp * math.max(P.GroundRayLength, limit + 3), rayParams)
+	if result and result.Distance < limit then
 		return result
 	end
 	return nil
@@ -101,10 +104,29 @@ local function onPad(hull: BasePart): boolean
 	return #workspace:GetPartBoundsInBox(hull.CFrame, Vector3.new(3, 8, 6), padParams) > 0
 end
 
+-- Rumbo del circuito bajo el bote (para limitar el volante y estabilizar la cámara).
+local layout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
+local trackIndex: number? = nil
+ReplicatedStorage:GetAttributeChangedSignal("CurrentMap"):Connect(function()
+	layout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
+	trackIndex = nil
+end)
+local headingErr = 0 -- ángulo del morro respecto al circuito (rad, + = a la derecha)
+local trackDir = Vector3.new(0, 0, -1)
+
+local function updateTrackHeading(hull: BasePart, flat: Vector3)
+	trackIndex = TrackLayout.nearestIndex(layout, hull.Position.X, hull.Position.Z, trackIndex)
+	local sample = layout.samples[trackIndex]
+	trackDir = Vector3.new(sample.dx, 0, sample.dz)
+	headingErr = BoatPhysics.headingError(sample.dx, sample.dz, flat.X, flat.Z)
+end
+
 local readyRemote = ReplicatedStorage:WaitForChild("BoatReady")
 local announcedHull: BasePart? = nil
 local lastGround: CFrame? = nil
 local airTime = 0
+local airborne = false -- en vuelo tras el labio de una rampa de salto
+local prevVy: number? = nil -- velocidad vertical tangente al suelo del frame anterior
 
 RunService.Heartbeat:Connect(function(dt)
 	local hull = getHull()
@@ -117,6 +139,8 @@ RunService.Heartbeat:Connect(function(dt)
 		announcedHull = hull
 		lastGround = hull.CFrame -- punto de recuperación inicial (la parrilla)
 		airTime = 0
+		airborne = false
+		prevVy = nil
 		readyRemote:FireServer() -- el servidor suelta el bote (nace anclado)
 	end
 	if hull.Anchored then
@@ -124,10 +148,21 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	local cf = hull.CFrame
-	local hit = groundHit(hull)
-	local normal = if hit then hit.Normal else nil
-	local targetUp = normal or Vector3.yAxis
-	curUp = curUp:Lerp(targetUp, 1 - math.exp(-(if normal then P.AlignRate else 2) * dt)).Unit
+	local velocity = hull.AssemblyLinearVelocity
+
+	-- En el aire de una rampa se mira más lejos para encontrar el suelo del aterrizaje.
+	local hit = groundHit(hull, if airborne then P.AirLandingReach else nil)
+	if airborne and hit then
+		local height = (hull.Position - hit.Position):Dot(hit.Normal)
+		if BoatPhysics.landed(height, velocity.Y, P) then
+			airborne = false
+			prevVy = nil -- ya en el suelo, la referencia vuelve a ser la pendiente
+		end
+	end
+	local normal = if hit and not airborne then hit.Normal else nil
+	local alignTo = if hit then hit.Normal else Vector3.yAxis
+	local alignRate = if normal then P.AlignRate elseif airborne and hit then 6 else 2
+	curUp = curUp:Lerp(alignTo, 1 - math.exp(-alignRate * dt)).Unit
 
 	-- Rumbo: el morro proyectado sobre el plano del suelo.
 	local look = cf.LookVector
@@ -142,9 +177,10 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	flat = flat.Unit
 
-	local velocity = hull.AssemblyLinearVelocity
 	local yawRate = hull.AssemblyAngularVelocity:Dot(curUp)
 	local throttle, steer = readInput()
+	updateTrackHeading(hull, flat)
+	steer = BoatPhysics.limitSteer(steer, headingErr, P.SteerSoftAngle, P.SteerHardAngle)
 	boost += ((readBoost() and 1 or 0) - boost) * (1 - math.exp(-P.BoostBlendRate * dt))
 
 	if normal then
@@ -167,22 +203,40 @@ RunService.Heartbeat:Connect(function(dt)
 			vx, vz = BoatPhysics.padBoost(vx, vz, flat.X, flat.Z, dt, P)
 		end
 		local vy = BoatPhysics.tangentVertical(normal.X, normal.Y, normal.Z, vx, vz)
-		-- Muelle hacia la altura de flotación: la velocidad vertical corrige el error de altura.
-		local height = (hull.Position - hit.Position):Dot(normal)
-		local lift = math.clamp((P.HoverHeight - height) * P.HoverStiffness, -P.HoverMaxSpeed, P.HoverMaxSpeed)
-		hull.AssemblyLinearVelocity = Vector3.new(vx, vy, vz) + normal * lift
-		hull.AssemblyAngularVelocity = curUp * newYaw
-		lastGround = CFrame.new(hit.Position + normal * P.HoverHeight) * (cf - cf.Position)
-		airTime = 0
+		if prevVy and BoatPhysics.launched(prevVy, vy, P) then
+			-- Labio de una rampa de salto: el suelo se va y el bote sigue con la velocidad que llevaba.
+			airborne = true
+			airTime = 0
+			hull.AssemblyLinearVelocity = Vector3.new(vx, prevVy, vz)
+			hull.AssemblyAngularVelocity = curUp * newYaw
+		else
+			prevVy = vy
+			-- Muelle hacia la altura de flotación: la velocidad vertical corrige el error de altura.
+			local height = (hull.Position - hit.Position):Dot(normal)
+			local lift = math.clamp((P.HoverHeight - height) * P.HoverStiffness, -P.HoverMaxSpeed, P.HoverMaxSpeed)
+			hull.AssemblyLinearVelocity = Vector3.new(vx, vy, vz) + normal * lift
+			hull.AssemblyAngularVelocity = curUp * newYaw
+			lastGround = CFrame.new(hit.Position + normal * P.HoverHeight) * (cf - cf.Position)
+			airTime = 0
+		end
 	else
-		-- En el aire cae con la gravedad normal; si tarda demasiado (se salió del circuito), vuelve al
-		-- último punto del suelo.
 		airTime += dt
+		if not airborne then
+			prevVy = nil -- fuera del circuito: al volver a tocar suelo no cuenta como despegue
+		else
+			-- Vuelo de rampa: el motor aplica la gravedad completa; se le devuelve una parte para que el
+			-- bote flote más. Sin volante en el aire (el giro se apaga) y los choques siguen funcionando.
+			hull.AssemblyLinearVelocity = velocity + Vector3.new(0, BoatPhysics.airLift(workspace.Gravity, dt, P), 0)
+			hull.AssemblyAngularVelocity = curUp * (yawRate * math.exp(-3 * dt))
+		end
+		-- Si tarda demasiado en el aire (se salió del circuito), vuelve al último punto del suelo.
 		if airTime > P.AirRecoverTime and lastGround then
 			hull.AssemblyLinearVelocity = Vector3.zero
 			hull.AssemblyAngularVelocity = Vector3.zero
 			hull.CFrame = lastGround + Vector3.new(0, 2, 0)
 			airTime = 0
+			airborne = false
+			prevVy = nil
 		end
 	end
 
@@ -194,6 +248,55 @@ end)
 
 -- Cámara de persecución con más campo de visión a más velocidad.
 local camLook = Vector3.new(0, 0, -1)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "IceBoatHud"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local wrongWay = Instance.new("TextLabel")
+wrongWay.Name = "WrongWay"
+wrongWay.AnchorPoint = Vector2.new(0.5, 0)
+wrongWay.Position = UDim2.fromScale(0.5, 0.14)
+wrongWay.Size = UDim2.fromOffset(320, 44)
+wrongWay.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+wrongWay.BackgroundTransparency = 0.15
+wrongWay.TextColor3 = Color3.new(1, 1, 1)
+wrongWay.Font = Enum.Font.GothamBold
+wrongWay.TextSize = 24
+wrongWay.Text = "SENTIDO CONTRARIO"
+wrongWay.Visible = false
+wrongWay.Parent = gui
+Instance.new("UICorner").Parent = wrongWay
+
+-- Mapa actual y tiempo hasta el siguiente.
+local mapLabel = Instance.new("TextLabel")
+mapLabel.Name = "MapInfo"
+mapLabel.Position = UDim2.new(0, 16, 0, 16)
+mapLabel.Size = UDim2.fromOffset(300, 48)
+mapLabel.BackgroundColor3 = Color3.fromRGB(20, 28, 44)
+mapLabel.BackgroundTransparency = 0.35
+mapLabel.TextColor3 = Color3.new(1, 1, 1)
+mapLabel.Font = Enum.Font.GothamMedium
+mapLabel.TextSize = 16
+mapLabel.TextXAlignment = Enum.TextXAlignment.Left
+mapLabel.Parent = gui
+Instance.new("UICorner").Parent = mapLabel
+local mapPadding = Instance.new("UIPadding")
+mapPadding.PaddingLeft = UDim.new(0, 12)
+mapPadding.Parent = mapLabel
+task.spawn(function()
+	while true do
+		local name = ReplicatedStorage:GetAttribute("CurrentMapName") or ""
+		local endsAt = ReplicatedStorage:GetAttribute("MapEndsAt")
+		local text = "Mapa: " .. name
+		if endsAt then
+			local left = math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow()))
+			text ..= string.format("\nCambia en %d:%02d", left // 60, left % 60)
+		end
+		mapLabel.Text = text
+		task.wait(0.5)
+	end
+end)
 RunService:BindToRenderStep("IceBoatCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local hull = getHull()
 	if not hull then
@@ -204,14 +307,14 @@ RunService:BindToRenderStep("IceBoatCamera", Enum.RenderPriority.Camera.Value + 
 		return
 	end
 
-	local look = hull.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
-	if flat.Magnitude > 0.01 then
-		camLook = camLook:Lerp(flat.Unit, 1 - math.exp(-5 * dt))
-		if camLook.Magnitude < 0.05 then
-			camLook = flat.Unit
-		end
+	-- La cámara sigue el rumbo del circuito (limitado), no el del morro: si el bote se gira por un
+	-- choque o apunta hacia atrás, la vista no se da la vuelta.
+	local cx, cz = BoatPhysics.limitedDirection(trackDir.X, trackDir.Z, headingErr, P.CameraMaxYaw)
+	camLook = camLook:Lerp(Vector3.new(cx, 0, cz), 1 - math.exp(-5 * dt))
+	if camLook.Magnitude < 0.05 then
+		camLook = Vector3.new(cx, 0, cz)
 	end
+	wrongWay.Visible = math.abs(headingErr) > P.WrongWayAngle
 
 	local speed = Vector3.new(hull.AssemblyLinearVelocity.X, 0, hull.AssemblyLinearVelocity.Z).Magnitude
 	local pos = hull.Position - camLook.Unit * P.CameraDistance + Vector3.new(0, P.CameraHeight, 0)

@@ -3,6 +3,7 @@
 local Config = {
 	GameName = "Ice Boat",
 	MaxPlayers = 8,
+	MapRotationSeconds = 420, -- cada cuánto cambia el mapa (los mapas rotan en orden)
 }
 
 -- Ajustes del bote (studs y segundos). Se leen en cliente (física) y servidor (construcción).
@@ -42,7 +43,13 @@ Config.Boat = {
 	HoverHeight = 0.75, -- altura del centro del casco sobre el suelo (el bote no toca el suelo: flota)
 	HoverStiffness = 25, -- con qué fuerza vuelve a su altura
 	HoverMaxSpeed = 60, -- velocidad vertical máxima de esa corrección
-	AirRecoverTime = 1.5, -- segundos en el aire tras los que se devuelve al último punto del suelo
+	AirRecoverTime = 3.5, -- segundos en el aire tras los que se devuelve al último punto del suelo
+	-- Rampas de salto: el bote despega cuando el suelo "se le va" más rápido que LaunchThreshold (studs/s
+	-- de velocidad vertical) y en el aire cae con una fracción de la gravedad (vuela más, flota).
+	LaunchThreshold = 9,
+	AirGravityScale = 0.4,
+	AirLandingReach = 16, -- hasta dónde busca suelo el rayo mientras vuela (studs bajo el bote)
+	LandingMargin = 0.8, -- studs sobre la altura de flotación a los que se considera aterrizado
 
 	-- Colisiones (las resuelve el motor)
 	Bounciness = 0.4, -- rebote contra las paredes (0 = se pega, 1 = rebote total)
@@ -50,6 +57,12 @@ Config.Boat = {
 	-- Cámara
 	CameraDistance = 24,
 	CameraHeight = 11,
+	-- Sentido del circuito: el volante deja de empujar el morro hacia atrás entre estos ángulos (rad),
+	-- y la cámara nunca se aparta más de CameraMaxYaw del rumbo del circuito.
+	SteerSoftAngle = 1.05, -- ~60°
+	SteerHardAngle = 1.66, -- ~95°
+	CameraMaxYaw = 1.2, -- ~70°
+	WrongWayAngle = 1.75, -- ~100°: aparece el aviso de sentido contrario
 }
 
 function Config.isValidPlayerCount(count: number): boolean

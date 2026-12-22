@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TrackLayout = require(ReplicatedStorage.Shared.TrackLayout)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 
 local TrackBuilder = {}
 
@@ -12,7 +13,6 @@ local WALL_HEIGHT = 14
 local WALL_VISIBLE_HEIGHT = 5
 local WALL_THICKNESS = 3
 local FLOOR_THICKNESS = 3
-local START_DISTANCE = 250 -- línea de salida, en studs desde el inicio del primer sector
 local GRID_ROWS = 4
 local GRID_SPACING = 18
 local GRID_OFFSET = 16
@@ -54,8 +54,19 @@ local function turnBetween(a, b): number
 	return math.acos(dot)
 end
 
-function TrackBuilder.build(boatConfig)
-	local layout = TrackLayout.generate()
+-- Colores de muros por tema (el hielo es igual en todos los mapas).
+local THEMES = {
+	verano = { wall = Color3.fromRGB(240, 224, 186), stripe = Color3.fromRGB(240, 112, 72) },
+	atardecer = { wall = Color3.fromRGB(222, 156, 118), stripe = Color3.fromRGB(150, 48, 62) },
+}
+local WARNING = Color3.fromRGB(255, 214, 40) -- amarillo de aviso de la rampa de salto
+
+function TrackBuilder.build(boatConfig, map)
+	map = map or Maps.List[1]
+	local theme = THEMES[map.theme] or THEMES.verano
+	WALL, RED = theme.wall, theme.stripe
+	local START_DISTANCE = map.startDistance
+	local layout = Maps.layout(map, TrackLayout)
 	local samples = layout.samples
 	local count = #samples
 
@@ -208,23 +219,58 @@ function TrackBuilder.build(boatConfig)
 		end
 	end
 
-	-- Marcas de frenado antes de la horquilla: 1, 2 y 3 franjas rojas a 150, 100 y 50 studs.
-	local hairpinStart = TrackLayout.sectorStart(layout, "Horquilla")
-	if hairpinStart then
-		for stripes, before in { [1] = 150, [2] = 100, [3] = 50 } do
-			for k = 0, stripes - 1 do
-				local frame = TrackLayout.frameAt(layout, hairpinStart - before + k * 5)
-				local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
+	-- Marcas de frenado antes de las curvas duras: 1, 2 y 3 franjas a 150, 100 y 50 studs.
+	for _, brake in map.brakeMarks do
+		local curveStart = TrackLayout.sectorStart(layout, brake.sector)
+		if curveStart then
+			for index, before in brake.before do
+				local stripes = index
+				for k = 0, stripes - 1 do
+					local frame = TrackLayout.frameAt(layout, curveStart - before + k * 5)
+					local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
+					local mark = newPart(
+						"BrakeMark",
+						Vector3.new(frame.width, 0.1, 2),
+						CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
+						RED,
+						marks
+					)
+					mark.CanCollide = false
+					mark.CanQuery = false
+				end
+			end
+		end
+	end
+
+	-- Rampas de salto: franjas amarillas de aviso en la aproximación (cada vez más juntas) y flechas
+	-- amarillas sobre la rampa; el aterrizaje lleva una franja verde de "zona segura".
+	for _, name in map.jumps do
+		local jumpStart, jumpLength = TrackLayout.sectorRange(layout, name)
+		if jumpStart and jumpLength and map.jump then
+			local function strip(distance: number, depth: number, color: Color3, width: number?)
+				local frame = TrackLayout.frameAt(layout, distance)
+				local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
+				local tilt = math.atan(frame.slope)
 				local mark = newPart(
-					"BrakeMark",
-					Vector3.new(frame.width, 0.1, 2),
-					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
-					RED,
+					"JumpMark",
+					Vector3.new(width or frame.width, 0.1, depth),
+					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)) * CFrame.Angles(tilt, 0, 0),
+					color,
 					marks
 				)
 				mark.CanCollide = false
 				mark.CanQuery = false
+				mark.Material = Enum.Material.Neon
 			end
+			for k = 1, 4 do
+				strip(jumpStart - 40 * k, 3, WARNING)
+			end
+			local rampStart = jumpStart + map.jump.lipAt - Maps.JumpShape.ramp
+			for d = 0, Maps.JumpShape.ramp - 5, 10 do
+				strip(rampStart + d, 2, WARNING)
+			end
+			strip(jumpStart + map.jump.lipAt - 1, 2.5, Color3.fromRGB(255, 255, 255))
+			strip(jumpStart + map.jump.lipAt + Maps.JumpShape.land * 0.55, 6, Color3.fromRGB(70, 214, 120))
 		end
 	end
 
@@ -311,6 +357,7 @@ function TrackBuilder.build(boatConfig)
 		Folder = folder,
 		Slots = slots,
 		Layout = layout,
+		Map = map,
 		StartDistance = START_DISTANCE,
 		WallThickness = WALL_THICKNESS,
 		FloorThickness = FLOOR_THICKNESS,
