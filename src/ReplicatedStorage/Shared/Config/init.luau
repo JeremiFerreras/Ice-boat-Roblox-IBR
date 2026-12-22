@@ -58,11 +58,12 @@ Config.Boat = {
 	CameraDistance = 24,
 	CameraHeight = 11,
 	-- Sentido del circuito: el volante deja de empujar el morro hacia atrás entre estos ángulos (rad),
-	-- y la cámara nunca se aparta más de CameraMaxYaw del rumbo del circuito.
+	-- y la cámara se reorienta sola hacia delante cuando el bote se desvía mucho.
 	SteerSoftAngle = 1.05, -- ~60°
 	SteerHardAngle = 1.66, -- ~95°
-	CameraMaxYaw = 1.2, -- ~70°
-	WrongWayAngle = 1.75, -- ~100°: aparece el aviso de sentido contrario
+	CameraFollowAngle = 0.5, -- ~30°: hasta aquí la cámara sigue al morro
+	CameraForwardAngle = 1.9, -- ~110°: desde aquí mira justo por el circuito (entre medias, transición suave)
+	WrongWayAngle = 1.75, -- ~100°: el aviso de sentido contrario aparece (con fundido)
 }
 
 function Config.isValidPlayerCount(count: number): boolean

@@ -231,9 +231,19 @@ do
 	check("mantener D no deja el morro más allá de ~100°", worst < hard + math.rad(8))
 	check("el volante limitado nunca da la vuelta completa", worst < math.rad(120))
 
-	-- Cámara: nunca se aparta más de CameraMaxYaw del rumbo del circuito.
-	local cx, cz = BoatPhysics.limitedDirection(1, 0, math.rad(170), P.CameraMaxYaw)
-	check("la cámara se queda a ≤70° aunque el bote mire hacia atrás", math.abs(math.atan2(cz, cx) - P.CameraMaxYaw) < 1e-6)
-	cx, cz = BoatPhysics.limitedDirection(0, 1, -0.3, P.CameraMaxYaw)
-	check("dentro del rango la cámara sigue al morro", math.abs(math.atan2(cz, cx) - (math.pi / 2 - 0.3)) < 1e-6)
+	-- Cámara: sigue al morro de frente y se reorienta suavemente hacia delante al desviarse.
+	local fo, ff = P.CameraFollowAngle, P.CameraForwardAngle
+	local function camAngle(err)
+		local cx, cz = BoatPhysics.cameraDirection(1, 0, err, fo, ff)
+		return math.atan2(cz, cx)
+	end
+	check("de frente la cámara sigue al morro", math.abs(camAngle(0.3) - 0.3) < 1e-9)
+	check("de espaldas la cámara mira por el circuito", math.abs(camAngle(math.rad(170))) < 1e-9 and math.abs(camAngle(-math.rad(170))) < 1e-9)
+	local maxJump, prev = 0, camAngle(-math.pi)
+	for k = -180, 180 do
+		local a = camAngle(math.rad(k))
+		maxJump = math.max(maxJump, math.abs(a - prev))
+		prev = a
+	end
+	check("la transición de la cámara es continua (sin saltos)", maxJump < math.rad(4))
 end

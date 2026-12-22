@@ -248,6 +248,7 @@ end)
 
 -- Cámara de persecución con más campo de visión a más velocidad.
 local camLook = Vector3.new(0, 0, -1)
+local wrongWayFade = 1 -- 0 = aviso visible, 1 = oculto
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "IceBoatHud"
@@ -264,7 +265,9 @@ wrongWay.TextColor3 = Color3.new(1, 1, 1)
 wrongWay.Font = Enum.Font.GothamBold
 wrongWay.TextSize = 24
 wrongWay.Text = "SENTIDO CONTRARIO"
-wrongWay.Visible = false
+wrongWay.Visible = true
+wrongWay.BackgroundTransparency = 1
+wrongWay.TextTransparency = 1
 wrongWay.Parent = gui
 Instance.new("UICorner").Parent = wrongWay
 
@@ -309,12 +312,16 @@ RunService:BindToRenderStep("IceBoatCamera", Enum.RenderPriority.Camera.Value + 
 
 	-- La cámara sigue el rumbo del circuito (limitado), no el del morro: si el bote se gira por un
 	-- choque o apunta hacia atrás, la vista no se da la vuelta.
-	local cx, cz = BoatPhysics.limitedDirection(trackDir.X, trackDir.Z, headingErr, P.CameraMaxYaw)
-	camLook = camLook:Lerp(Vector3.new(cx, 0, cz), 1 - math.exp(-5 * dt))
+	local cx, cz = BoatPhysics.cameraDirection(trackDir.X, trackDir.Z, headingErr, P.CameraFollowAngle, P.CameraForwardAngle)
+	camLook = camLook:Lerp(Vector3.new(cx, 0, cz), 1 - math.exp(-3 * dt))
 	if camLook.Magnitude < 0.05 then
 		camLook = Vector3.new(cx, 0, cz)
 	end
-	wrongWay.Visible = math.abs(headingErr) > P.WrongWayAngle
+	-- El aviso entra y sale con un fundido suave, sin saltos.
+	local wantWrong = if math.abs(headingErr) > P.WrongWayAngle then 0 else 1
+	wrongWayFade += (wantWrong - wrongWayFade) * (1 - math.exp(-6 * dt))
+	wrongWay.BackgroundTransparency = 0.15 + 0.85 * wrongWayFade
+	wrongWay.TextTransparency = wrongWayFade
 
 	local speed = Vector3.new(hull.AssemblyLinearVelocity.X, 0, hull.AssemblyLinearVelocity.Z).Magnitude
 	local pos = hull.Position - camLook.Unit * P.CameraDistance + Vector3.new(0, P.CameraHeight, 0)
