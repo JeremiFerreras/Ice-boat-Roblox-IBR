@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local TrackBuilder = require(script.Parent.TrackBuilder)
@@ -119,6 +120,18 @@ local function sitIfAlive(player: Player, character: Model, humanoid: Humanoid, 
 		return false
 	end
 
+	-- Seat:Sit requiere que tanto el asiento como el personaje estén dentro de Workspace.
+	-- CharacterAdded puede dispararse antes de que el modelo termine de entrar en el mundo.
+	local rootPart = humanoid.RootPart
+	if not character:IsDescendantOf(workspace)
+		or not boat.Seat:IsDescendantOf(workspace)
+		or not rootPart
+		or not rootPart:IsDescendantOf(workspace)
+		or (boat.Seat.Occupant ~= nil and boat.Seat.Occupant ~= humanoid)
+	then
+		return false
+	end
+
 	local ok, err = pcall(function()
 		boat.Seat:Sit(humanoid)
 	end)
@@ -156,7 +169,12 @@ local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 	-- Aparece directo en su bote.
 	boat.Hull.Anchored = true
 	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
-	sitIfAlive(player, character, humanoid, boat)
+
+	-- Deja que Roblox complete el alta del personaje y actualice su RootPart antes de Seat:Sit.
+	RunService.Heartbeat:Wait()
+	if boatOf[player] == boat and player.Character == character then
+		sitIfAlive(player, character, humanoid, boat)
+	end
 	task.delay(6, function() -- por si el cliente nunca avisa
 		if boatOf[player] == boat then
 			releaseBoat(player)
@@ -180,14 +198,33 @@ end
 local function onCharacter(player: Player, character: Model)
 	local humanoidInstance = character:WaitForChild("Humanoid")
 	character:WaitForChild("HumanoidRootPart")
-	-- CharacterAdded puede quedar obsoleto si el jugador reaparece mientras esperamos.
-	if player.Character ~= character or not humanoidInstance:IsA("Humanoid") then
+	-- CharacterAdded puede dispararse un instante antes de que el modelo esté en Workspace.
+	-- Espera como máximo 5 s, sin bloquear otros jugadores ni aceptar un personaje obsoleto.
+	local deadline = os.clock() + 5
+	while player.Parent == Players and player.Character == character
+		and not character:IsDescendantOf(workspace) and os.clock() < deadline
+	do
+		RunService.Heartbeat:Wait()
+	end
+
+	if player.Parent ~= Players or player.Character ~= character or not humanoidInstance:IsA("Humanoid") then
 		return
 	end
 	local humanoid = humanoidInstance :: Humanoid
-	if humanoid.Health <= 0 then
+	if humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
 		return
 	end
+	if not character:IsDescendantOf(workspace) or not humanoid.RootPart or not humanoid.RootPart:IsDescendantOf(workspace) then
+		warn("[Boat] Character no llegó completamente a Workspace para " .. player.Name)
+		return
+	end
+
+	-- Un frame adicional asegura que el rig ya está registrado por el motor físico.
+	RunService.Heartbeat:Wait()
+	if player.Character ~= character or humanoid.Health <= 0 then
+		return
+	end
+
 	makeRider(character)
 	spawnBoat(player, character, humanoid)
 end
