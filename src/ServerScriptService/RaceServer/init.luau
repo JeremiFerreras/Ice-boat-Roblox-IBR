@@ -193,7 +193,6 @@ function RaceServer.start(ctx)
 		end
 		table.clear(racers)
 		ReplicatedStorage:SetAttribute("RaceWinner", "")
-		ctx.nextMap()
 
 		local myId = resultsId
 		task.delay(R.ResultsSeconds + 1, function()
@@ -228,6 +227,11 @@ function RaceServer.start(ctx)
 		ReplicatedStorage:SetAttribute("RaceState", director.state)
 		ReplicatedStorage:SetAttribute("RaceEndsAt", director.endsAt)
 		ReplicatedStorage:SetAttribute("RaceRacers", active)
+
+		-- Al final del tick: puede tardar varios frames y la carrera no avanza hasta que el mapa esté listo.
+		if event == "finish" then
+			ctx.nextMap()
+		end
 	end
 
 	ReplicatedStorage:SetAttribute("RaceState", director.state)

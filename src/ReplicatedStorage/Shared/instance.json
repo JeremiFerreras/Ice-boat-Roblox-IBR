@@ -28,10 +28,14 @@
     "ReplicatedStorage/Shared/RaceLogic",
     "ReplicatedStorage/Shared/Progress",
     "ReplicatedStorage/Shared/RaceDirector",
-    "ReplicatedStorage/Shared/BoatModel"
+    "ReplicatedStorage/Shared/BoatModel",
+    "ReplicatedStorage/Shared/Scenery",
+    "ReplicatedStorage/Shared/TrackBuilder"
   ],
   "layout": [
     false,
+    true,
+    true,
     true,
     true,
     true,

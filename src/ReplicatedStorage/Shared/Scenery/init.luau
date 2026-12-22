@@ -72,6 +72,8 @@ local function applyTheme(name: string?)
 	light = theme.light
 end
 
+local pause: (() -> ())? -- reparte la construcción entre frames (ver Scenery.build)
+
 local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -87,6 +89,9 @@ local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
+	if pause then
+		pause()
+	end
 	return p
 end
 
@@ -312,7 +317,15 @@ local function lighting()
 	clouds.Parent = workspace.Terrain
 end
 
-function Scenery.build(track)
+-- Luces y cielo del tema. Lo llama el servidor (se replica solo).
+function Scenery.applyLighting(themeName: string?)
+	applyTheme(themeName)
+	lighting()
+end
+
+-- Devuelve el paisaje sin parentar: lo coloca quien lo llama. `yield` (opcional) se llama tras cada pieza.
+function Scenery.build(track, yield: (() -> ())?)
+	pause = yield
 	local layout = track.Layout
 	local samples = layout.samples
 	local count = #samples
@@ -321,9 +334,8 @@ function Scenery.build(track)
 	local rng = Random.new(20261220)
 
 	applyTheme(track.Map and track.Map.theme)
-	lighting()
-
-	local root = folder("Scenery", workspace)
+	local root = Instance.new("Folder")
+	root.Name = "Scenery"
 	local shoulderFolder = folder("Shoulders", root)
 	local treeFolder = folder("Trees", root)
 	local propFolder = folder("Props", root)
@@ -476,6 +488,7 @@ function Scenery.build(track)
 	end
 
 	startArch(track, propFolder)
+	pause = nil
 	return root
 end
 

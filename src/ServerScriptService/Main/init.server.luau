@@ -7,9 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local TrackBuilder = require(script.Parent.TrackBuilder)
+local TrackBuilder = require(ReplicatedStorage.Shared.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
-local Scenery = require(script.Parent.Scenery)
+local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local RaceServer = require(script.Parent.RaceServer)
 
@@ -48,16 +48,16 @@ end
 local track
 local currentMap = Maps.List[1]
 
-local function buildMap(map)
-	for _, name in { "Track", "Scenery" } do
-		local old = workspace:FindFirstChild(name)
-		if old then
-			old:Destroy()
-		end
+-- `yield` (opcional) reparte la construcción entre frames; la pista nueva entra de golpe al terminar.
+local function buildMap(map, yield)
+	local newTrack = TrackBuilder.build(Config.Boat, map, { parts = "physics", parent = false, yield = yield })
+	local old = workspace:FindFirstChild("Track")
+	if old then
+		old:Destroy()
 	end
-	currentMap = map
-	track = TrackBuilder.build(Config.Boat, map)
-	Scenery.build(track) -- decoración: no afecta a la física ni a las colisiones
+	newTrack.Folder.Parent = workspace
+	track, currentMap = newTrack, map
+	Scenery.applyLighting(map.theme) -- el paisaje lo genera cada cliente (SceneryClient)
 	ReplicatedStorage:SetAttribute("CurrentMap", map.id)
 	ReplicatedStorage:SetAttribute("CurrentMapName", map.name)
 end
@@ -69,6 +69,7 @@ local lobby = TrackBuilder.build(Config.Boat, Maps.Lobby, {
 	name = "Lobby",
 	offset = Vector3.new(Config.Lobby.OffsetX, 0, Config.Lobby.OffsetZ),
 	spawn = false,
+	parts = "physics",
 })
 
 local boatsFolder = Instance.new("Folder")
@@ -262,7 +263,13 @@ race = RaceServer.start({
 	nextMap = function()
 		local nextMap = Maps.nextAfter(currentMap.id)
 		if nextMap.id ~= currentMap.id then
-			buildMap(nextMap)
+			local started = os.clock()
+			buildMap(nextMap, function()
+				if os.clock() - started > 0.004 then
+					task.wait()
+					started = os.clock()
+				end
+			end)
 		end
 	end,
 	boatOf = boatOf,

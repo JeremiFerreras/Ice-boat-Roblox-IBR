@@ -99,6 +99,7 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	for _, stud in BoatModel.studs do
 		local part = decor("Stud", Vector3.new(0.2, 0.55, 0.55), origin, COLORS[stud.color], model)
 		part.Shape = Enum.PartType.Cylinder -- el eje del cilindro es X
+		part.CastShadow = false -- sombra casi invisible, pero hay 30 por bote
 		part.Size = Vector3.new(0.2, 0.55, 0.55)
 		local turn = if stud.axis == "y" then CFrame.Angles(0, 0, math.rad(90)) else CFrame.identity
 		part.CFrame = origin * CFrame.new(vec(stud.pos)) * turn
