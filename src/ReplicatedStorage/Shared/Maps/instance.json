@@ -1,7 +1,7 @@
 {
   "attributes": {
-    "class": "LocalScript",
-    "referent": "RBX16"
+    "class": "ModuleScript",
+    "referent": "RBX17"
   },
   "fields": [
     {
@@ -14,7 +14,7 @@
           "attributes": {
             "name": "Name"
           },
-          "text": "SnowClient",
+          "text": "Maps",
           "children": []
         },
         {
@@ -24,7 +24,7 @@
           },
           "text": null,
           "children": [],
-          "sourceFile": "init.client.luau"
+          "sourceFile": "init.luau"
         }
       ]
     }

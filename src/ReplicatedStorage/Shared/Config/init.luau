@@ -3,6 +3,7 @@
 local Config = {
 	GameName = "Ice Boat",
 	MaxPlayers = 8,
+	MapRotationSeconds = 420, -- cada cuánto cambia el mapa (los mapas rotan en orden)
 }
 
 -- Ajustes del bote (studs y segundos). Se leen en cliente (física) y servidor (construcción).
@@ -28,6 +29,12 @@ Config.Boat = {
 	BoostGripScale = 0.55, -- agarre lateral con turbo respecto al normal: más derrape
 	BoostBlendRate = 3, -- rapidez con la que entra y sale el turbo al pulsar/soltar Shift
 
+	-- Pads de impulso (solo en subidas): empujan hacia delante hasta PadSpeed sin frenar nunca
+	PadAcceleration = 110, -- studs/s² mientras se está encima
+	PadSpeed = 78, -- velocidad hasta la que empuja (por debajo del turbo, que llega a ~100)
+	PadLength = 16, -- largo del pad (studs)
+	PadWidthScale = 0.62, -- ancho del pad respecto al ancho de la pista
+
 	-- Pendientes: parte de la gravedad que actúa sobre el bote en una rampa (1 = hielo real, muy fuerte)
 	SlopeGravity = 0.2,
 	GroundRayLength = 8, -- rayo hacia abajo para detectar suelo y su inclinación
@@ -36,7 +43,13 @@ Config.Boat = {
 	HoverHeight = 0.75, -- altura del centro del casco sobre el suelo (el bote no toca el suelo: flota)
 	HoverStiffness = 25, -- con qué fuerza vuelve a su altura
 	HoverMaxSpeed = 60, -- velocidad vertical máxima de esa corrección
-	AirRecoverTime = 1.5, -- segundos en el aire tras los que se devuelve al último punto del suelo
+	AirRecoverTime = 3.5, -- segundos en el aire tras los que se devuelve al último punto del suelo
+	-- Rampas de salto: el bote despega cuando el suelo "se le va" más rápido que LaunchThreshold (studs/s
+	-- de velocidad vertical) y en el aire cae con una fracción de la gravedad (vuela más, flota).
+	LaunchThreshold = 9,
+	AirGravityScale = 0.4,
+	AirLandingReach = 16, -- hasta dónde busca suelo el rayo mientras vuela (studs bajo el bote)
+	LandingMargin = 0.8, -- studs sobre la altura de flotación a los que se considera aterrizado
 
 	-- Colisiones (las resuelve el motor)
 	Bounciness = 0.4, -- rebote contra las paredes (0 = se pega, 1 = rebote total)
@@ -44,6 +57,15 @@ Config.Boat = {
 	-- Cámara
 	CameraDistance = 24,
 	CameraHeight = 11,
+	-- Sentido del circuito: el volante deja de empujar el morro hacia atrás entre estos ángulos (rad),
+	-- y la cámara se queda fija al circuito (±CameraMaxYaw).
+	SteerSoftAngle = 1.05, -- ~60°
+	SteerHardAngle = 1.66, -- ~95°
+	CameraMaxYaw = 1.2, -- ~70°: la cámara queda fija al circuito, nunca se da la vuelta con el bote
+	-- Si aun así el bote queda muy desviado (choque), se reorienta solo hacia delante, con suavidad.
+	RedirectStartAngle = 1.4, -- ~80°: hasta aquí el jugador tiene margen
+	RedirectFullAngle = 2.1, -- ~120°: aquí la ayuda llega a su máximo
+	RedirectRate = 1.3, -- rad/s de giro de ayuda
 }
 
 function Config.isValidPlayerCount(count: number): boolean

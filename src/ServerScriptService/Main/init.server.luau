@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
 local Scenery = require(script.Parent.Scenery)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 
 -- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
 -- (van dentro del bote y no deben engancharse con otros botes).
@@ -40,8 +41,25 @@ local function makeRider(character: Model)
 	end)
 end
 
-local track = TrackBuilder.build(Config.Boat)
-Scenery.build(track) -- decoración: no afecta a la física ni a las colisiones
+-- Mapa actual: se construye aquí y rota en orden cada Config.MapRotationSeconds.
+local track
+local currentMap = Maps.List[1]
+
+local function buildMap(map)
+	for _, name in { "Track", "Scenery" } do
+		local old = workspace:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	currentMap = map
+	track = TrackBuilder.build(Config.Boat, map)
+	Scenery.build(track) -- decoración: no afecta a la física ni a las colisiones
+	ReplicatedStorage:SetAttribute("CurrentMap", map.id)
+	ReplicatedStorage:SetAttribute("CurrentMapName", map.name)
+end
+
+buildMap(currentMap)
 
 local boatsFolder = Instance.new("Folder")
 boatsFolder.Name = "Boats"
@@ -89,11 +107,8 @@ local function releaseBoat(player: Player)
 end
 readyRemote.OnServerEvent:Connect(releaseBoat)
 
-local function onCharacter(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	character:WaitForChild("HumanoidRootPart")
-
-	makeRider(character)
+-- Crea el bote del jugador en su puesto de la parrilla y lo sienta dentro (también al cambiar de mapa).
+local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 	removeBoat(player)
 	local boat = BoatBuilder.create(player, track.Slots[claimSlot(player)], Config.Boat, boatsFolder)
 	boatOf[player] = boat
@@ -114,10 +129,17 @@ local function onCharacter(player: Player, character: Model)
 			return
 		end
 		task.wait(0.25)
-		if boat.Model.Parent and humanoid.Parent and humanoid.Health > 0 then
+		if boatOf[player] == boat and boat.Model.Parent and humanoid.Parent and humanoid.Health > 0 then
 			boat.Seat:Sit(humanoid)
 		end
 	end)
+end
+
+local function onCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	character:WaitForChild("HumanoidRootPart")
+	makeRider(character)
+	spawnBoat(player, character, humanoid)
 end
 
 local function setupPlayer(player: Player)
@@ -143,5 +165,38 @@ Players.PlayerRemoving:Connect(function(player)
 		slotOf[player] = nil
 	end
 end)
+
+-- Rotación de mapas: el mismo mundo se reconstruye con el siguiente mapa y todos vuelven a la parrilla.
+local function rotateMap()
+	local nextMap = Maps.nextAfter(currentMap.id)
+	if nextMap.id == currentMap.id then
+		return
+	end
+	for _, boat in boatOf do
+		boat.Model:Destroy()
+	end
+	table.clear(boatOf)
+	table.clear(slotOwner)
+	table.clear(slotOf)
+	buildMap(nextMap)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if character and humanoid and humanoid.Health > 0 then
+			task.spawn(spawnBoat, player, character, humanoid)
+		end
+	end
+end
+
+local function scheduleRotation()
+	ReplicatedStorage:SetAttribute("MapEndsAt", workspace:GetServerTimeNow() + Config.MapRotationSeconds)
+	task.delay(Config.MapRotationSeconds, function()
+		rotateMap()
+		scheduleRotation()
+	end)
+end
+if #Maps.List > 1 then
+	scheduleRotation()
+end
 
 print(Config.GameName .. " server started")

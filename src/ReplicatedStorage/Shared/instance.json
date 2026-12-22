@@ -23,10 +23,12 @@
   "children": [
     "ReplicatedStorage/Shared/Config",
     "ReplicatedStorage/Shared/BoatPhysics",
-    "ReplicatedStorage/Shared/TrackLayout"
+    "ReplicatedStorage/Shared/TrackLayout",
+    "ReplicatedStorage/Shared/Maps"
   ],
   "layout": [
     false,
+    true,
     true,
     true,
     true

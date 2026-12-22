@@ -169,3 +169,90 @@ do
 	check("parado en la rampa, al acelerar arranca hacia arriba", standing > 10)
 	print(string.format("info: velocidad subiendo 12 s a 11° desde 5 studs/s: %.1f", vx))
 end
+
+-- Pads de impulso: empujan hasta PadSpeed y nunca frenan.
+do
+	local vx, vz = 50, 0
+	for _ = 1, 60 * 0.3 do
+		vx, vz = BoatPhysics.padBoost(vx, vz, 1, 0, DT, P)
+	end
+	check("un pad sube la velocidad de 50 a más de 65 en 0,3 s", vx > 65 and vx <= P.PadSpeed + 1e-9)
+	local fx, fz = BoatPhysics.padBoost(90, 0, 1, 0, DT, P)
+	check("un pad no frena si ya se va más rápido que PadSpeed", fx == 90 and fz == 0)
+	local gx, gz = BoatPhysics.padBoost(30, 30, 0.7071, 0.7071, DT, P)
+	check("el pad empuja en la dirección del morro", gx > 30 and gz > 30 and math.abs((gx - 30) - (gz - 30)) < 0.01)
+end
+
+-- Subida con pads: en la subida más larga (sin turbo) el bote mantiene el impulso de la bajada.
+do
+	local angle = math.rad(7.1) -- pendiente máxima de la Subida
+	local nx, ny = -math.sin(angle), math.cos(angle)
+	local function climbWithPads(withPads)
+		local vx, vz, rate = 62, 0, 0
+		local lowest = math.huge
+		for frame = 1, 60 * 8 do
+			local ax, az = BoatPhysics.slopeAcceleration(nx, ny, 0, 196.2, P.SlopeGravity)
+			vx, vz, rate = BoatPhysics.step(vx + ax * DT, vz + az * DT, rate, 1, 0, 1, 0, false, 0, DT, P)
+			-- un pad cada 1,6 s (unos 100 studs) durante 0,25 s
+			if withPads and (frame % 96) < 15 then
+				vx, vz = BoatPhysics.padBoost(vx, vz, 1, 0, DT, P)
+			end
+			lowest = math.min(lowest, vx)
+		end
+		return lowest
+	end
+	check("con pads la velocidad mínima en la subida es mayor que sin ellos", climbWithPads(true) > climbWithPads(false))
+	check("la subida suave no frena por debajo de 50 studs/s con pads", climbWithPads(true) > 50)
+end
+
+-- Sentido del circuito: el volante no puede apuntar el bote hacia atrás.
+do
+	local soft, hard = P.SteerSoftAngle, P.SteerHardAngle
+	-- circuito hacia +x; morro a 30° a la derecha (+z)
+	local err = BoatPhysics.headingError(1, 0, math.cos(math.rad(30)), math.sin(math.rad(30)))
+	check("morro a la derecha del circuito da error positivo", math.abs(err - math.rad(30)) < 1e-6)
+	check("de frente el volante pasa entero", BoatPhysics.limitSteer(1, 0, soft, hard) == 1)
+	check("girar hacia delante siempre se permite", BoatPhysics.limitSteer(-1, math.rad(150), soft, hard) == -1)
+	check("pasado el límite duro no se puede girar más hacia atrás", BoatPhysics.limitSteer(1, hard + 0.1, soft, hard) == 0)
+	check("entre el límite suave y el duro el volante se apaga", BoatPhysics.limitSteer(1, (soft + hard) / 2, soft, hard) == 0.5)
+	check("lo mismo hacia la izquierda", BoatPhysics.limitSteer(-1, -(hard + 0.1), soft, hard) == 0)
+
+	-- Simulación: mantener D a máxima velocidad nunca deja el morro más allá del límite duro (+ margen).
+	local vx, vz, yaw, fx, fz = 60, 0, 0, 1, 0
+	local worst = 0
+	for _ = 1, 60 * 12 do
+		local e = BoatPhysics.headingError(1, 0, fx, fz)
+		local steer = BoatPhysics.limitSteer(1, e, soft, hard)
+		vx, vz, yaw = BoatPhysics.step(vx, vz, yaw, fx, fz, 1, steer, false, 0, DT, P)
+		local a = math.atan2(fz, fx) - yaw * DT -- yaw + = antihorario; theta + = derecha
+		fx, fz = math.cos(a), math.sin(a)
+		worst = math.max(worst, math.abs(BoatPhysics.headingError(1, 0, fx, fz)))
+	end
+	check("mantener D no deja el morro más allá de ~100°", worst < hard + math.rad(8))
+	check("el volante limitado nunca da la vuelta completa", worst < math.rad(120))
+
+	-- Cámara: nunca se aparta más de CameraMaxYaw del rumbo del circuito.
+	local cx, cz = BoatPhysics.limitedDirection(1, 0, math.rad(170), P.CameraMaxYaw)
+	check("la cámara se queda a ≤70° aunque el bote mire hacia atrás", math.abs(math.atan2(cz, cx) - P.CameraMaxYaw) < 1e-6)
+	cx, cz = BoatPhysics.limitedDirection(0, 1, -0.3, P.CameraMaxYaw)
+	check("dentro del rango la cámara sigue al morro", math.abs(math.atan2(cz, cx) - (math.pi / 2 - 0.3)) < 1e-6)
+
+	-- Ayuda de giro: sin efecto dentro del margen, empuja hacia delante fuera de él.
+	local rs, rf, rr = P.RedirectStartAngle, P.RedirectFullAngle, P.RedirectRate
+	check("dentro del margen no hay ayuda", BoatPhysics.redirectYaw(rs - 0.1, rs, rf, rr) == 0)
+	check("bote a la derecha: la ayuda gira a la izquierda (+)", BoatPhysics.redirectYaw(rf, rs, rf, rr) == rr)
+	check("bote a la izquierda: la ayuda gira a la derecha (-)", BoatPhysics.redirectYaw(-rf, rs, rf, rr) == -rr)
+	check("la ayuda crece de forma continua", BoatPhysics.redirectYaw((rs + rf) / 2, rs, rf, rr) == rr / 2)
+
+	-- Un bote de espaldas (170°) vuelve solo hacia delante.
+	vx, vz, yaw, fx, fz = 30, 0, 0, math.cos(math.rad(170)), math.sin(math.rad(170))
+	for _ = 1, 60 * 8 do
+		local e = BoatPhysics.headingError(1, 0, fx, fz)
+		local steer = BoatPhysics.limitSteer(0, e, soft, hard)
+		vx, vz, yaw = BoatPhysics.step(vx, vz, yaw, fx, fz, 0, steer, false, 0, DT, P)
+		yaw += BoatPhysics.redirectYaw(e, rs, rf, rr)
+		local a = math.atan2(fz, fx) - yaw * DT
+		fx, fz = math.cos(a), math.sin(a)
+	end
+	check("un bote de espaldas se reorienta solo a menos de 90° en 8 s", math.abs(BoatPhysics.headingError(1, 0, fx, fz)) < math.rad(90))
+end

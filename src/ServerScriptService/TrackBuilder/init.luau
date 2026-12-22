@@ -1,24 +1,30 @@
 -- Construye el circuito de hielo a partir de TrackLayout: suelo en tramos inclinados, muros
--- rebotantes a ambos lados, marcas de frenado antes de la horquilla y la parrilla de salida.
+-- rebotantes a ambos lados (bajos a la vista, con la colisión de siempre), marcas de frenado antes de la horquilla y la parrilla de salida.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TrackLayout = require(ReplicatedStorage.Shared.TrackLayout)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 
 local TrackBuilder = {}
 
+-- Los muros se ven bajos pero chocan como siempre: la colisión mide WALL_HEIGHT (invisible) y lo que se
+-- ve mide WALL_VISIBLE_HEIGHT. Para cambiar el aspecto basta con tocar la segunda; la primera es la física.
 local WALL_HEIGHT = 14
+local WALL_VISIBLE_HEIGHT = 5
 local WALL_THICKNESS = 3
 local FLOOR_THICKNESS = 3
-local START_DISTANCE = 250 -- línea de salida, en studs desde el inicio del primer sector
 local GRID_ROWS = 4
 local GRID_SPACING = 18
 local GRID_OFFSET = 16
-local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas rojas y blancas
+local STRIPE_RADIUS_LIMIT = 140 -- las curvas más cerradas llevan muro a rayas coral y blancas
 
-local ICE = Color3.fromRGB(165, 215, 245)
-local WALL = Color3.fromRGB(215, 235, 250)
-local RED = Color3.fromRGB(215, 60, 60)
-local WHITE = Color3.fromRGB(250, 250, 250)
+local ICE = Color3.fromRGB(198, 234, 244) -- hielo claro y limpio (casi blanco azulado)
+local ICE_FROST = Color3.fromRGB(222, 244, 250) -- franjas de escarcha, algo más blancas
+local PAD = Color3.fromRGB(38, 40, 58)
+local PAD_GLOW = Color3.fromRGB(255, 214, 64)
+local WALL = Color3.fromRGB(240, 224, 186) -- muros de arena clara
+local RED = Color3.fromRGB(240, 112, 72) -- coral (franjas de curva y de frenado)
+local WHITE = Color3.fromRGB(250, 248, 240)
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
 	local part = Instance.new("Part")
@@ -48,8 +54,19 @@ local function turnBetween(a, b): number
 	return math.acos(dot)
 end
 
-function TrackBuilder.build(boatConfig)
-	local layout = TrackLayout.generate()
+-- Colores de muros por tema (el hielo es igual en todos los mapas).
+local THEMES = {
+	verano = { wall = Color3.fromRGB(240, 224, 186), stripe = Color3.fromRGB(240, 112, 72) },
+	atardecer = { wall = Color3.fromRGB(222, 156, 118), stripe = Color3.fromRGB(150, 48, 62) },
+}
+local WARNING = Color3.fromRGB(255, 214, 40) -- amarillo de aviso de la rampa de salto
+
+function TrackBuilder.build(boatConfig, map)
+	map = map or Maps.List[1]
+	local theme = THEMES[map.theme] or THEMES.verano
+	WALL, RED = theme.wall, theme.stripe
+	local START_DISTANCE = map.startDistance
+	local layout = Maps.layout(map, TrackLayout)
 	local samples = layout.samples
 	local count = #samples
 
@@ -59,8 +76,11 @@ function TrackBuilder.build(boatConfig)
 	floors.Name = "Floor" -- el cliente lanza rayos solo contra esta carpeta para medir la pendiente
 	floors.Parent = folder
 	local walls = Instance.new("Folder")
-	walls.Name = "Walls"
+	walls.Name = "Walls" -- colisión de los muros (invisible)
 	walls.Parent = folder
+	local wallLooks = Instance.new("Folder")
+	wallLooks.Name = "WallLooks" -- lo que se ve de los muros: solo decoración, sin colisión
+	wallLooks.Parent = folder
 	local marks = Instance.new("Folder")
 	marks.Name = "Marks"
 	marks.Parent = folder
@@ -70,6 +90,7 @@ function TrackBuilder.build(boatConfig)
 	local iceProps = PhysicalProperties.new(1, 0, 0, 1, 400)
 	local wallProps = PhysicalProperties.new(1, 0, boatConfig.Bounciness, 1, 100)
 
+	local iceRng = Random.new(777)
 	local minY, minX, maxX, minZ, maxZ = math.huge, math.huge, -math.huge, math.huge, -math.huge
 
 	for i, a in samples do
@@ -95,6 +116,41 @@ function TrackBuilder.build(boatConfig)
 		floor.Material = Enum.Material.Ice
 		floor.CollisionGroup = "TrackFloor" -- los botes no chocan con el suelo: lo siguen con rayos (sin falsos choques en las juntas)
 		floor.CustomPhysicalProperties = iceProps
+		floor.Reflectance = 0.08 -- brillo suave de hielo pulido
+
+		-- Hielo "limpio": base clara y uniforme (el color no varía entre piezas: se solapan) con franjas
+		-- de escarcha translúcidas y grietas finas encima, repartidas sin patrón visible.
+		if i % 5 == 0 then
+			local frostWidth = a.width * iceRng:NextNumber(0.25, 0.6)
+			local lateral = iceRng:NextNumber(-0.5, 0.5) * (a.width - frostWidth)
+			local frost = newPart(
+				"Frost",
+				Vector3.new(frostWidth, 0.04, iceRng:NextNumber(14, 30)),
+				aim * CFrame.new(lateral, 0.04, 0),
+				ICE_FROST,
+				marks
+			)
+			frost.Transparency = 0.55
+			frost.Material = Enum.Material.Glass
+			frost.CanCollide = false
+			frost.CanQuery = false
+			frost.CanTouch = false
+			frost.CastShadow = false
+		end
+		if i % 6 == 0 then
+			local crack = newPart(
+				"Crack",
+				Vector3.new(0.16, 0.04, iceRng:NextNumber(7, 16)),
+				aim * CFrame.new(iceRng:NextNumber(-0.42, 0.42) * a.width, 0.045, 0) * CFrame.Angles(0, math.rad(iceRng:NextNumber(-40, 40)), 0),
+				Color3.fromRGB(245, 253, 255),
+				marks
+			)
+			crack.Transparency = 0.2
+			crack.CanCollide = false
+			crack.CanQuery = false
+			crack.CanTouch = false
+			crack.CastShadow = false
+		end
 
 		-- Líneas de borde discontinuas (cada dos muestras) y raya central (cada cuatro): dan referencia de
 		-- velocidad y de por dónde va la trazada.
@@ -114,7 +170,7 @@ function TrackBuilder.build(boatConfig)
 			end
 		end
 		if i % 4 == 0 then
-			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(150, 200, 235), marks)
+			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(255, 240, 200), marks)
 			dash.CanCollide = false
 			dash.CanQuery = false
 			dash.CanTouch = false
@@ -133,34 +189,121 @@ function TrackBuilder.build(boatConfig)
 					color = if math.floor(i / 3) % 2 == 0 then RED else WHITE
 				end
 			end
+			local length = (eb - ea).Magnitude + WALL_THICKNESS
+
+			-- Colisión: misma forma y altura de siempre, pero invisible.
 			local wall = newPart(
 				"Wall",
-				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, (eb - ea).Magnitude + WALL_THICKNESS),
+				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, length),
 				CFrame.lookAt(wallMid, wallMid + (eb - ea)),
 				color,
 				walls
 			)
-			wall.Material = if color == WALL then Enum.Material.Glacier else Enum.Material.SmoothPlastic
+			wall.Transparency = 1
+			wall.CastShadow = false
 			wall.CustomPhysicalProperties = wallProps
+
+			-- Lo que se ve: mismo trazado y misma base, mucho más bajo, sin colisión.
+			local lookMid = (ea + eb) / 2 + Vector3.new(0, WALL_VISIBLE_HEIGHT / 2 - 1, 0)
+			local look = newPart(
+				"WallLook",
+				Vector3.new(WALL_THICKNESS, WALL_VISIBLE_HEIGHT, length),
+				CFrame.lookAt(lookMid, lookMid + (eb - ea)),
+				color,
+				wallLooks
+			)
+			look.Material = if color == WALL then Enum.Material.Sandstone else Enum.Material.SmoothPlastic
+			look.CanCollide = false
+			look.CanQuery = false
+			look.CanTouch = false
 		end
 	end
 
-	-- Marcas de frenado antes de la horquilla: 1, 2 y 3 franjas rojas a 150, 100 y 50 studs.
-	local hairpinStart = TrackLayout.sectorStart(layout, "Horquilla")
-	if hairpinStart then
-		for stripes, before in { [1] = 150, [2] = 100, [3] = 50 } do
-			for k = 0, stripes - 1 do
-				local frame = TrackLayout.frameAt(layout, hairpinStart - before + k * 5)
-				local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
+	-- Marcas de frenado antes de las curvas duras: 1, 2 y 3 franjas a 150, 100 y 50 studs.
+	for _, brake in map.brakeMarks do
+		local curveStart = TrackLayout.sectorStart(layout, brake.sector)
+		if curveStart then
+			for index, before in brake.before do
+				local stripes = index
+				for k = 0, stripes - 1 do
+					local frame = TrackLayout.frameAt(layout, curveStart - before + k * 5)
+					local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
+					local mark = newPart(
+						"BrakeMark",
+						Vector3.new(frame.width, 0.1, 2),
+						CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
+						RED,
+						marks
+					)
+					mark.CanCollide = false
+					mark.CanQuery = false
+				end
+			end
+		end
+	end
+
+	-- Rampas de salto: franjas amarillas de aviso en la aproximación (cada vez más juntas) y flechas
+	-- amarillas sobre la rampa; el aterrizaje lleva una franja verde de "zona segura".
+	for _, name in map.jumps do
+		local jumpStart, jumpLength = TrackLayout.sectorRange(layout, name)
+		if jumpStart and jumpLength and map.jump then
+			local function strip(distance: number, depth: number, color: Color3, width: number?)
+				local frame = TrackLayout.frameAt(layout, distance)
+				local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
+				local tilt = math.atan(frame.slope)
 				local mark = newPart(
-					"BrakeMark",
-					Vector3.new(frame.width, 0.1, 2),
-					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
-					RED,
+					"JumpMark",
+					Vector3.new(width or frame.width, 0.1, depth),
+					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)) * CFrame.Angles(tilt, 0, 0),
+					color,
 					marks
 				)
 				mark.CanCollide = false
 				mark.CanQuery = false
+				mark.Material = Enum.Material.Neon
+			end
+			for k = 1, 4 do
+				strip(jumpStart - 40 * k, 3, WARNING)
+			end
+			local rampStart = jumpStart + map.jump.lipAt - Maps.JumpShape.ramp
+			for d = 0, Maps.JumpShape.ramp - 5, 10 do
+				strip(rampStart + d, 2, WARNING)
+			end
+			strip(jumpStart + map.jump.lipAt - 1, 2.5, Color3.fromRGB(255, 255, 255))
+			strip(jumpStart + map.jump.lipAt + Maps.JumpShape.land * 0.55, 6, Color3.fromRGB(70, 214, 120))
+		end
+	end
+
+	-- Pads de impulso (solo en subidas): base oscura con tres flechas luminosas hacia delante. La base es
+	-- la única pieza que "ve" el cliente para saber si está encima (CanQuery); no tiene colisión.
+	local pads = Instance.new("Folder")
+	pads.Name = "Pads"
+	pads.Parent = folder
+	local chevronAngle = math.rad(45)
+	for _, distance in TrackLayout.padDistances(layout) do
+		local frame = TrackLayout.frameAt(layout, distance)
+		local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
+		local aim = CFrame.lookAt(at, at + Vector3.new(frame.dx, frame.slope, frame.dz))
+		local base = newPart("Pad", Vector3.new(frame.width * boatConfig.PadWidthScale, 0.14, boatConfig.PadLength), aim, PAD, pads)
+		base.CanCollide = false
+		base.CanTouch = false
+		base.CastShadow = false
+		for _, zOffset in { 4.5, 0, -4.5 } do
+			for _, side in { -1, 1 } do
+				local barLength = 5
+				local center = Vector3.new(side * math.sin(chevronAngle) * barLength / 2, 0.1, zOffset - 1.5 + math.cos(chevronAngle) * barLength / 2)
+				local bar = newPart(
+					"PadArrow",
+					Vector3.new(0.9, 0.1, barLength),
+					aim * CFrame.new(center) * CFrame.Angles(0, side * chevronAngle, 0),
+					PAD_GLOW,
+					pads
+				)
+				bar.Material = Enum.Material.Neon
+				bar.CanCollide = false
+				bar.CanQuery = false
+				bar.CanTouch = false
+				bar.CastShadow = false
 			end
 		end
 	end
@@ -199,21 +342,22 @@ function TrackBuilder.build(boatConfig)
 	spawn.CFrame = CFrame.new(slots[1].Position + Vector3.new(0, 0.5, 0))
 	spawn.Parent = folder
 
-	-- Nieve de fondo muy por debajo del circuito: referencia visual y red de seguridad.
-	local snow = newPart(
-		"Snow",
+	-- Suelo de fondo (hierba) muy por debajo del circuito: referencia visual y red de seguridad.
+	local ground = newPart(
+		"Ground",
 		Vector3.new(maxX - minX + 1600, 4, maxZ - minZ + 1600),
 		CFrame.new((minX + maxX) / 2, minY - 32, (minZ + maxZ) / 2),
-		Color3.fromRGB(240, 245, 250),
+		Color3.fromRGB(96, 168, 80),
 		folder
 	)
-	snow.Material = Enum.Material.Snow
+	ground.Material = Enum.Material.Grass
 
 	folder.Parent = workspace
 	return {
 		Folder = folder,
 		Slots = slots,
 		Layout = layout,
+		Map = map,
 		StartDistance = START_DISTANCE,
 		WallThickness = WALL_THICKNESS,
 		FloorThickness = FLOOR_THICKNESS,
