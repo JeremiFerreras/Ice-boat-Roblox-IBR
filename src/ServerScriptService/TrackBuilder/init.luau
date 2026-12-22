@@ -61,7 +61,9 @@ local THEMES = {
 }
 local WARNING = Color3.fromRGB(255, 214, 40) -- amarillo de aviso de la rampa de salto
 
-function TrackBuilder.build(boatConfig, map)
+-- opts (opcional): { name = "Track", offset = Vector3 (desplaza todo), spawn = true }
+function TrackBuilder.build(boatConfig, map, opts)
+	opts = opts or {}
 	map = map or Maps.List[1]
 	local theme = THEMES[map.theme] or THEMES.verano
 	WALL, RED = theme.wall, theme.stripe
@@ -71,7 +73,7 @@ function TrackBuilder.build(boatConfig, map)
 	local count = #samples
 
 	local folder = Instance.new("Folder")
-	folder.Name = "Track"
+	folder.Name = opts.name or "Track"
 	local floors = Instance.new("Folder")
 	floors.Name = "Floor" -- el cliente lanza rayos solo contra esta carpeta para medir la pendiente
 	floors.Parent = folder
@@ -334,6 +336,7 @@ function TrackBuilder.build(boatConfig, map)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
+	spawn.Enabled = opts.spawn ~= false
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.Transparency = 1
@@ -351,6 +354,22 @@ function TrackBuilder.build(boatConfig, map)
 		folder
 	)
 	ground.Material = Enum.Material.Grass
+
+	-- Desplazamiento (el lobby se construye con el mismo código pero lejos del mapa de carrera).
+	local offset = opts.offset
+	if offset then
+		for _, descendant in folder:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.CFrame += offset
+			end
+		end
+		for i, slot in slots do
+			slots[i] = slot + offset
+		end
+		minX, maxX = minX + offset.X, maxX + offset.X
+		minZ, maxZ = minZ + offset.Z, maxZ + offset.Z
+		minY += offset.Y
+	end
 
 	folder.Parent = workspace
 	return {

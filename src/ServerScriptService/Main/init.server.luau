@@ -1,4 +1,5 @@
--- Servidor: construye la pista y, al aparecer cada jugador, le crea su bote y lo sienta dentro.
+-- Servidor: construye el lobby y el mapa de carrera y, al aparecer cada jugador, le crea su bote en el
+-- lobby y lo sienta dentro. La carrera (cuenta atrás, parrilla, vueltas) la lleva RaceServer.
 -- La física del bote corre en el cliente dueño del bote (ver StarterPlayerScripts/BoatClient).
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
@@ -9,6 +10,7 @@ local TrackBuilder = require(script.Parent.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
 local Scenery = require(script.Parent.Scenery)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local RaceServer = require(script.Parent.RaceServer)
 
 -- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
 -- (van dentro del bote y no deben engancharse con otros botes).
@@ -41,7 +43,7 @@ local function makeRider(character: Model)
 	end)
 end
 
--- Mapa actual: se construye aquí y rota en orden cada Config.MapRotationSeconds.
+-- Mapa de carrera actual: se construye aquí y cambia al terminar cada carrera (ver RaceServer).
 local track
 local currentMap = Maps.List[1]
 
@@ -61,6 +63,13 @@ end
 
 buildMap(currentMap)
 
+-- Lobby: el único, en una zona aparte del mundo. Nadie se baja del bote.
+local lobby = TrackBuilder.build(Config.Boat, Maps.Lobby, {
+	name = "Lobby",
+	offset = Vector3.new(Config.Lobby.OffsetX, 0, Config.Lobby.OffsetZ),
+	spawn = false,
+})
+
 local boatsFolder = Instance.new("Folder")
 boatsFolder.Name = "Boats"
 boatsFolder.Parent = workspace
@@ -74,18 +83,19 @@ local slotOwner: { [number]: Player } = {}
 local slotOf: { [Player]: number } = {}
 local boatOf: { [Player]: any } = {}
 
+-- Puesto del jugador en el lobby (se conserva mientras esté conectado).
 local function claimSlot(player: Player): number
 	if slotOf[player] then
 		return slotOf[player]
 	end
-	for i = 1, #track.Slots do
+	for i = 1, #lobby.Slots do
 		if not slotOwner[i] then
 			slotOwner[i] = player
 			slotOf[player] = i
 			return i
 		end
 	end
-	return player.UserId % #track.Slots + 1 -- más jugadores que puestos: se reutiliza uno
+	return player.UserId % #lobby.Slots + 1 -- más jugadores que puestos: se reutiliza uno
 end
 
 local function removeBoat(player: Player)
@@ -107,10 +117,14 @@ local function releaseBoat(player: Player)
 end
 readyRemote.OnServerEvent:Connect(releaseBoat)
 
--- Crea el bote del jugador en su puesto de la parrilla y lo sienta dentro (también al cambiar de mapa).
+-- Crea el bote del jugador en su puesto del lobby y lo sienta dentro.
+local race
 local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
+	if race then
+		race.dropRacer(player) -- si estaba corriendo, pierde su puesto
+	end
 	removeBoat(player)
-	local boat = BoatBuilder.create(player, track.Slots[claimSlot(player)], Config.Boat, boatsFolder)
+	local boat = BoatBuilder.create(player, lobby.Slots[claimSlot(player)], Config.Boat, boatsFolder)
 	boatOf[player] = boat
 
 	-- Aparece directo en su bote.
@@ -166,37 +180,24 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 end)
 
--- Rotación de mapas: el mismo mundo se reconstruye con el siguiente mapa y todos vuelven a la parrilla.
-local function rotateMap()
-	local nextMap = Maps.nextAfter(currentMap.id)
-	if nextMap.id == currentMap.id then
-		return
-	end
-	for _, boat in boatOf do
-		boat.Model:Destroy()
-	end
-	table.clear(boatOf)
-	table.clear(slotOwner)
-	table.clear(slotOf)
-	buildMap(nextMap)
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if character and humanoid and humanoid.Health > 0 then
-			task.spawn(spawnBoat, player, character, humanoid)
+-- Al terminar cada carrera se reconstruye el siguiente mapa (nadie está en él: todos vuelven al lobby).
+race = RaceServer.start({
+	lobby = lobby,
+	getTrack = function()
+		return track
+	end,
+	nextMap = function()
+		local nextMap = Maps.nextAfter(currentMap.id)
+		if nextMap.id ~= currentMap.id then
+			buildMap(nextMap)
 		end
-	end
-end
-
-local function scheduleRotation()
-	ReplicatedStorage:SetAttribute("MapEndsAt", workspace:GetServerTimeNow() + Config.MapRotationSeconds)
-	task.delay(Config.MapRotationSeconds, function()
-		rotateMap()
-		scheduleRotation()
-	end)
-end
-if #Maps.List > 1 then
-	scheduleRotation()
-end
+	end,
+	boatOf = boatOf,
+	lobbySlot = function(player: Player)
+		local slot = slotOf[player]
+		return slot and lobby.Slots[slot]
+	end,
+	releaseBoat = releaseBoat,
+})
 
 print(Config.GameName .. " server started")

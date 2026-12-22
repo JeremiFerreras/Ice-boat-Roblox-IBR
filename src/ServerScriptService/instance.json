@@ -24,10 +24,12 @@
     "ServerScriptService/Main",
     "ServerScriptService/TrackBuilder",
     "ServerScriptService/BoatBuilder",
-    "ServerScriptService/Scenery"
+    "ServerScriptService/Scenery",
+    "ServerScriptService/RaceServer"
   ],
   "layout": [
     false,
+    true,
     true,
     true,
     true,

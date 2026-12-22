@@ -75,11 +75,18 @@ rayParams.CollisionGroup = "TrackFloor" -- un rayo solo ve piezas que colisionan
 -- Suelo bajo el bote (resultado del rayo), o nil si está en el aire.
 local function groundHit(hull: BasePart, reach: number?): RaycastResult?
 	local track = workspace:FindFirstChild("Track")
-	local floor = track and track:FindFirstChild("Floor")
-	if not floor then
+	local lobby = workspace:FindFirstChild("Lobby")
+	local floors = {}
+	for _, folder in { track, lobby } do
+		local floor = folder and folder:FindFirstChild("Floor")
+		if floor then
+			table.insert(floors, floor)
+		end
+	end
+	if #floors == 0 then
 		return nil
 	end
-	rayParams.FilterDescendantsInstances = { floor }
+	rayParams.FilterDescendantsInstances = floors
 	local limit = reach or P.GroundMaxDistance
 	local result = workspace:Raycast(hull.Position + curUp * 2, -curUp * math.max(P.GroundRayLength, limit + 3), rayParams)
 	if result and result.Distance < limit then
@@ -104,26 +111,44 @@ local function onPad(hull: BasePart): boolean
 	return #workspace:GetPartBoundsInBox(hull.CFrame, Vector3.new(3, 8, 6), padParams) > 0
 end
 
--- Rumbo del circuito bajo el bote (para limitar el volante y estabilizar la cámara).
-local layout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
+-- Rumbo del circuito bajo el bote (para limitar el volante y estabilizar la cámara). En el lobby
+-- (a partir de Config.Lobby.BoundaryX) se usa el óvalo del lobby, desplazado a su zona del mundo.
+local L = Config.Lobby
+local lobbyLayout = Maps.layout(Maps.Lobby, TrackLayout)
+local raceLayout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
+local layout, layoutOffsetX, layoutOffsetZ = raceLayout, 0, 0
 local trackIndex: number? = nil
 ReplicatedStorage:GetAttributeChangedSignal("CurrentMap"):Connect(function()
-	layout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
+	raceLayout = Maps.layout(Maps.byId(ReplicatedStorage:GetAttribute("CurrentMap")), TrackLayout)
 	trackIndex = nil
 end)
 local headingErr = 0 -- ángulo del morro respecto al circuito (rad, + = a la derecha)
 local trackDir = Vector3.new(0, 0, -1)
 
 local function updateTrackHeading(hull: BasePart, flat: Vector3)
-	trackIndex = TrackLayout.nearestIndex(layout, hull.Position.X, hull.Position.Z, trackIndex)
+	local inLobby = hull.Position.X > L.BoundaryX
+	local wanted = if inLobby then lobbyLayout else raceLayout
+	if wanted ~= layout then
+		layout = wanted
+		trackIndex = nil
+	end
+	layoutOffsetX, layoutOffsetZ = if inLobby then L.OffsetX else 0, if inLobby then L.OffsetZ else 0
+	trackIndex = TrackLayout.nearestIndex(layout, hull.Position.X - layoutOffsetX, hull.Position.Z - layoutOffsetZ, trackIndex)
 	local sample = layout.samples[trackIndex]
 	trackDir = Vector3.new(sample.dx, 0, sample.dz)
 	headingErr = BoatPhysics.headingError(sample.dx, sample.dz, flat.X, flat.Z)
 end
 
 local readyRemote = ReplicatedStorage:WaitForChild("BoatReady")
+
+-- Empujón de salida: el servidor manda cuántos segundos de turbo forzado le tocan a este jugador.
+local forcedBoostUntil = 0
+ReplicatedStorage:WaitForChild("RaceLaunch").OnClientEvent:Connect(function(seconds: number)
+	forcedBoostUntil = os.clock() + seconds
+end)
 local announcedHull: BasePart? = nil
 local lastGround: CFrame? = nil
+local wasAnchored = false -- el servidor lo coloca anclado (parrilla, vuelta al lobby): al soltarlo se reinicia
 local airTime = 0
 local airborne = false -- en vuelo tras el labio de una rampa de salto
 local prevVy: number? = nil -- velocidad vertical tangente al suelo del frame anterior
@@ -144,7 +169,24 @@ RunService.Heartbeat:Connect(function(dt)
 		readyRemote:FireServer() -- el servidor suelta el bote (nace anclado)
 	end
 	if hull.Anchored then
+		wasAnchored = true
+		-- Anclado en la parrilla o el lobby: la cámara ya debe mirar hacia donde va el circuito.
+		local look = hull.CFrame.LookVector
+		local flatLook = Vector3.new(look.X, 0, look.Z)
+		if flatLook.Magnitude > 0.01 then
+			updateTrackHeading(hull, flatLook.Unit)
+		end
 		return
+	end
+	if wasAnchored then
+		wasAnchored = false
+		lastGround = hull.CFrame -- el punto de recuperación es el sitio donde lo han soltado
+		airTime = 0
+		airborne = false
+		prevVy = nil
+		curUp = Vector3.yAxis
+		trackIndex = nil
+		forcedBoostUntil = 0
 	end
 
 	local cf = hull.CFrame
@@ -181,7 +223,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local throttle, steer = readInput()
 	updateTrackHeading(hull, flat)
 	steer = BoatPhysics.limitSteer(steer, headingErr, P.SteerSoftAngle, P.SteerHardAngle)
-	boost += ((readBoost() and 1 or 0) - boost) * (1 - math.exp(-P.BoostBlendRate * dt))
+	local wantBoost = readBoost() or os.clock() < forcedBoostUntil
+	boost += ((wantBoost and 1 or 0) - boost) * (1 - math.exp(-P.BoostBlendRate * dt))
 
 	if normal then
 		-- En el suelo: la gravedad en la rampa acelera o frena, y el resto lo hace BoatPhysics.
@@ -250,40 +293,6 @@ end)
 -- Cámara de persecución con más campo de visión a más velocidad.
 local camLook = Vector3.new(0, 0, -1)
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "IceBoatHud"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-
--- Mapa actual y tiempo hasta el siguiente.
-local mapLabel = Instance.new("TextLabel")
-mapLabel.Name = "MapInfo"
-mapLabel.Position = UDim2.new(0, 16, 0, 16)
-mapLabel.Size = UDim2.fromOffset(300, 48)
-mapLabel.BackgroundColor3 = Color3.fromRGB(20, 28, 44)
-mapLabel.BackgroundTransparency = 0.35
-mapLabel.TextColor3 = Color3.new(1, 1, 1)
-mapLabel.Font = Enum.Font.GothamMedium
-mapLabel.TextSize = 16
-mapLabel.TextXAlignment = Enum.TextXAlignment.Left
-mapLabel.Parent = gui
-Instance.new("UICorner").Parent = mapLabel
-local mapPadding = Instance.new("UIPadding")
-mapPadding.PaddingLeft = UDim.new(0, 12)
-mapPadding.Parent = mapLabel
-task.spawn(function()
-	while true do
-		local name = ReplicatedStorage:GetAttribute("CurrentMapName") or ""
-		local endsAt = ReplicatedStorage:GetAttribute("MapEndsAt")
-		local text = "Mapa: " .. name
-		if endsAt then
-			local left = math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow()))
-			text ..= string.format("\nCambia en %d:%02d", left // 60, left % 60)
-		end
-		mapLabel.Text = text
-		task.wait(0.5)
-	end
-end)
 RunService:BindToRenderStep("IceBoatCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local hull = getHull()
 	if not hull then
