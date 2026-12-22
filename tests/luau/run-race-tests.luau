@@ -98,8 +98,16 @@ check("un salto enorme se ignora", q:update(fx, fz) == keep)
 
 -- Director ---------------------------------------------------------------------------------------
 local D = RaceDirector.new(R)
+local function stepDirector(director, now, lobby, racers, unfinished, any)
+	return director:step(now, {
+		lobbyCount = lobby,
+		racers = racers,
+		unfinished = unfinished,
+		anyFinished = any,
+	})
+end
 local function step(now, lobby, racers, unfinished, any)
-	return D:step(now, { lobbyCount = lobby, racers = racers, unfinished = unfinished, anyFinished = any })
+	return stepDirector(D, now, lobby, racers, unfinished, any)
 end
 check("sin jugadores se queda esperando", step(0, 0, 0, 0, false) == nil and D.state == "Waiting")
 check("entra el primero: empieza la cuenta", step(5, 1, 0, 0, false) == "countdown" and D.endsAt == 5 + R.CountdownSeconds)
@@ -115,13 +123,13 @@ check("fin por tiempo", step(150 + R.GraceSeconds, 0, 3, 2, true) == "finish" an
 check("tras la carrera, con gente en el lobby, nueva cuenta", step(176, 2, 0, 0, false) == "countdown")
 
 local E = RaceDirector.new(R)
-E:step(0, 1, 0, 0, false)
-E:step(R.CountdownSeconds, 1, 0, 0, false)
-E:step(R.CountdownSeconds + R.LaunchSeconds, 0, 1, 1, false)
-check("un solo corredor: al terminar acaba sin margen", E:step(200, 0, 1, 0, true) == "finish")
+stepDirector(E, 0, 1, 0, 0, false)
+stepDirector(E, R.CountdownSeconds, 1, 0, 0, false)
+stepDirector(E, R.CountdownSeconds + R.LaunchSeconds, 0, 1, 1, false)
+check("un solo corredor: al terminar acaba sin margen", stepDirector(E, 200, 0, 1, 0, true) == "finish")
 
 local F = RaceDirector.new(R)
-F:step(0, 1, 0, 0, false)
-F:step(R.CountdownSeconds, 1, 0, 0, false)
-F:step(R.CountdownSeconds + R.LaunchSeconds, 0, 2, 2, false)
-check("si todos se van, la carrera termina", F:step(60, 0, 0, 0, false) == "finish")
+stepDirector(F, 0, 1, 0, 0, false)
+stepDirector(F, R.CountdownSeconds, 1, 0, 0, false)
+stepDirector(F, R.CountdownSeconds + R.LaunchSeconds, 0, 2, 2, false)
+check("si todos se van, la carrera termina", stepDirector(F, 60, 0, 0, 0, false) == "finish")
