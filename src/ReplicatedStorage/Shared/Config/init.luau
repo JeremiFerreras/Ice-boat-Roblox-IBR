@@ -3,7 +3,32 @@
 local Config = {
 	GameName = "Ice Boat",
 	MaxPlayers = 8,
-	MapRotationSeconds = 420, -- cada cuánto cambia el mapa (los mapas rotan en orden)
+}
+
+-- Carrera: un solo lobby; la carrera empieza CountdownSeconds después de que entra el primer jugador.
+Config.Race = {
+	CountdownSeconds = 20, -- espera en el lobby (desde que entra el primero)
+	LaunchSeconds = 3, -- 3-2-1 en la parrilla antes de soltar los botes
+	GraceSeconds = 25, -- margen para llegar tras cruzar el primero la meta
+	ResultsSeconds = 9, -- cuánto se muestra el podio (ya de vuelta en el lobby)
+	-- Vueltas por mapa: las que caben en TargetSeconds para un jugador casual (CasualSpeed studs/s medios).
+	TargetSeconds = 210,
+	CasualSpeed = 41,
+	MinLaps = 1,
+	MaxLaps = 6,
+	-- Empujón de salida: el último de la parrilla lleva turbo MaxStartBoostSeconds al soltar los botes;
+	-- el primero no lleva ninguno, y los de en medio, de forma proporcional.
+	MaxStartBoostSeconds = 1.6,
+	-- Si el progreso salta más de esto (studs) entre dos lecturas se ignora (atajo por otro carril).
+	MaxProgressJump = 160,
+	TickSeconds = 0.1, -- cada cuánto mide el servidor el progreso
+}
+
+-- Zona del lobby: pista ovalada en un trozo del mundo aparte, lejos de cualquier mapa.
+Config.Lobby = {
+	OffsetX = 12000, -- desplazamiento (studs) del lobby respecto al origen
+	OffsetZ = 0,
+	BoundaryX = 6000, -- a partir de esta X el bote está en el lobby
 }
 
 -- Ajustes del bote (studs y segundos). Se leen en cliente (física) y servidor (construcción).

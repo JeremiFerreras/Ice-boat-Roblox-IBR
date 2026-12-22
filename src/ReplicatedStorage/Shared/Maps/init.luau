@@ -114,6 +114,24 @@ Maps.List = {
 	},
 }
 
+-- Lobby: pista ovalada pequeña (≈1200 studs) para dar vueltas mientras empieza la carrera. No está en
+-- `Maps.List` (no rota): el servidor la construye aparte, desplazada Config.Lobby.OffsetX.
+Maps.Lobby = {
+	id = "lobby",
+	name = "Lobby",
+	theme = "verano",
+	sectors = {
+		{ name = "Recta 1", kind = "straight", length = 300, width = 64 },
+		{ name = "Giro 1", kind = "arc", radius = 90, angle = 180, width = 64 },
+		{ name = "Recta 2", kind = "straight", length = 300, width = 64 },
+		{ name = "Giro 2", kind = "arc", radius = 90, width = 64 }, -- cierra el óvalo (los 180° que faltan)
+	},
+	pads = {},
+	startDistance = 150,
+	brakeMarks = {},
+	jumps = {},
+}
+
 function Maps.byId(id: string?)
 	for _, map in Maps.List do
 		if map.id == id then

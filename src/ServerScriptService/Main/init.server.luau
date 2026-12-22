@@ -1,14 +1,17 @@
--- Servidor: construye la pista y, al aparecer cada jugador, le crea su bote y lo sienta dentro.
+-- Servidor: construye el lobby y el mapa de carrera y, al aparecer cada jugador, le crea su bote en el
+-- lobby y lo sienta dentro. La carrera (cuenta atrás, parrilla, vueltas) la lleva RaceServer.
 -- La física del bote corre en el cliente dueño del bote (ver StarterPlayerScripts/BoatClient).
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local BoatBuilder = require(script.Parent.BoatBuilder)
 local Scenery = require(script.Parent.Scenery)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local RaceServer = require(script.Parent.RaceServer)
 
 -- Colisiones: los botes chocan entre sí y con los muros; los pasajeros no chocan con nada
 -- (van dentro del bote y no deben engancharse con otros botes).
@@ -41,7 +44,7 @@ local function makeRider(character: Model)
 	end)
 end
 
--- Mapa actual: se construye aquí y rota en orden cada Config.MapRotationSeconds.
+-- Mapa de carrera actual: se construye aquí y cambia al terminar cada carrera (ver RaceServer).
 local track
 local currentMap = Maps.List[1]
 
@@ -61,6 +64,13 @@ end
 
 buildMap(currentMap)
 
+-- Lobby: el único, en una zona aparte del mundo. Nadie se baja del bote.
+local lobby = TrackBuilder.build(Config.Boat, Maps.Lobby, {
+	name = "Lobby",
+	offset = Vector3.new(Config.Lobby.OffsetX, 0, Config.Lobby.OffsetZ),
+	spawn = false,
+})
+
 local boatsFolder = Instance.new("Folder")
 boatsFolder.Name = "Boats"
 boatsFolder.Parent = workspace
@@ -74,18 +84,19 @@ local slotOwner: { [number]: Player } = {}
 local slotOf: { [Player]: number } = {}
 local boatOf: { [Player]: any } = {}
 
+-- Puesto del jugador en el lobby (se conserva mientras esté conectado).
 local function claimSlot(player: Player): number
 	if slotOf[player] then
 		return slotOf[player]
 	end
-	for i = 1, #track.Slots do
+	for i = 1, #lobby.Slots do
 		if not slotOwner[i] then
 			slotOwner[i] = player
 			slotOf[player] = i
 			return i
 		end
 	end
-	return player.UserId % #track.Slots + 1 -- más jugadores que puestos: se reutiliza uno
+	return player.UserId % #lobby.Slots + 1 -- más jugadores que puestos: se reutiliza uno
 end
 
 local function removeBoat(player: Player)
@@ -94,6 +105,44 @@ local function removeBoat(player: Player)
 		boat.Model:Destroy()
 		boatOf[player] = nil
 	end
+end
+
+-- Seat:Sit puede coincidir con la muerte o sustitución del personaje. Valida el estado
+-- actual y protege la llamada ante esa pequeña carrera entre la comprobación y el motor.
+local function sitIfAlive(player: Player, character: Model, humanoid: Humanoid, boat): boolean
+	if player.Parent ~= Players or player.Character ~= character then
+		return false
+	end
+	if not humanoid:IsDescendantOf(character) or humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+		return false
+	end
+	if not (boat and boat.Model.Parent and boat.Seat.Parent) then
+		return false
+	end
+
+	-- Seat:Sit requiere que tanto el asiento como el personaje estén dentro de Workspace.
+	-- CharacterAdded puede dispararse antes de que el modelo termine de entrar en el mundo.
+	local rootPart = humanoid.RootPart
+	if not character:IsDescendantOf(workspace)
+		or not boat.Seat:IsDescendantOf(workspace)
+		or not rootPart
+		or not rootPart:IsDescendantOf(workspace)
+		or (boat.Seat.Occupant ~= nil and boat.Seat.Occupant ~= humanoid)
+	then
+		return false
+	end
+
+	local ok, err = pcall(function()
+		boat.Seat:Sit(humanoid)
+	end)
+	if not ok then
+		-- Solo informa de fallos inesperados; morir justo al sentarse es un caso normal.
+		if player.Character == character and humanoid:IsDescendantOf(character) and humanoid.Health > 0 and boat.Seat.Parent then
+			warn("[Boat] No se pudo sentar a " .. player.Name .. ": " .. tostring(err))
+		end
+		return false
+	end
+	return true
 end
 
 local function releaseBoat(player: Player)
@@ -107,16 +156,25 @@ local function releaseBoat(player: Player)
 end
 readyRemote.OnServerEvent:Connect(releaseBoat)
 
--- Crea el bote del jugador en su puesto de la parrilla y lo sienta dentro (también al cambiar de mapa).
+-- Crea el bote del jugador en su puesto del lobby y lo sienta dentro.
+local race
 local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
+	if race then
+		race.dropRacer(player) -- si estaba corriendo, pierde su puesto
+	end
 	removeBoat(player)
-	local boat = BoatBuilder.create(player, track.Slots[claimSlot(player)], Config.Boat, boatsFolder)
+	local boat = BoatBuilder.create(player, lobby.Slots[claimSlot(player)], Config.Boat, boatsFolder)
 	boatOf[player] = boat
 
 	-- Aparece directo en su bote.
 	boat.Hull.Anchored = true
 	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
-	boat.Seat:Sit(humanoid)
+
+	-- Deja que Roblox complete el alta del personaje y actualice su RootPart antes de Seat:Sit.
+	RunService.Heartbeat:Wait()
+	if boatOf[player] == boat and player.Character == character then
+		sitIfAlive(player, character, humanoid, boat)
+	end
 	task.delay(6, function() -- por si el cliente nunca avisa
 		if boatOf[player] == boat then
 			releaseBoat(player)
@@ -128,16 +186,45 @@ local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 		if active then
 			return
 		end
-		task.wait(0.25)
-		if boatOf[player] == boat and boat.Model.Parent and humanoid.Parent and humanoid.Health > 0 then
-			boat.Seat:Sit(humanoid)
-		end
+		task.delay(0.25, function()
+			-- Si ya volvió a sentarse durante la espera, no repitas la operación.
+			if humanoid.SeatPart == nil then
+				sitIfAlive(player, character, humanoid, boat)
+			end
+		end)
 	end)
 end
 
 local function onCharacter(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	local humanoidInstance = character:WaitForChild("Humanoid")
 	character:WaitForChild("HumanoidRootPart")
+	-- CharacterAdded puede dispararse un instante antes de que el modelo esté en Workspace.
+	-- Espera como máximo 5 s, sin bloquear otros jugadores ni aceptar un personaje obsoleto.
+	local deadline = os.clock() + 5
+	while player.Parent == Players and player.Character == character
+		and not character:IsDescendantOf(workspace) and os.clock() < deadline
+	do
+		RunService.Heartbeat:Wait()
+	end
+
+	if player.Parent ~= Players or player.Character ~= character or not humanoidInstance:IsA("Humanoid") then
+		return
+	end
+	local humanoid = humanoidInstance :: Humanoid
+	if humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+		return
+	end
+	if not character:IsDescendantOf(workspace) or not humanoid.RootPart or not humanoid.RootPart:IsDescendantOf(workspace) then
+		warn("[Boat] Character no llegó completamente a Workspace para " .. player.Name)
+		return
+	end
+
+	-- Un frame adicional asegura que el rig ya está registrado por el motor físico.
+	RunService.Heartbeat:Wait()
+	if player.Character ~= character or humanoid.Health <= 0 then
+		return
+	end
+
 	makeRider(character)
 	spawnBoat(player, character, humanoid)
 end
@@ -166,37 +253,24 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 end)
 
--- Rotación de mapas: el mismo mundo se reconstruye con el siguiente mapa y todos vuelven a la parrilla.
-local function rotateMap()
-	local nextMap = Maps.nextAfter(currentMap.id)
-	if nextMap.id == currentMap.id then
-		return
-	end
-	for _, boat in boatOf do
-		boat.Model:Destroy()
-	end
-	table.clear(boatOf)
-	table.clear(slotOwner)
-	table.clear(slotOf)
-	buildMap(nextMap)
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if character and humanoid and humanoid.Health > 0 then
-			task.spawn(spawnBoat, player, character, humanoid)
+-- Al terminar cada carrera se reconstruye el siguiente mapa (nadie está en él: todos vuelven al lobby).
+race = RaceServer.start({
+	lobby = lobby,
+	getTrack = function()
+		return track
+	end,
+	nextMap = function()
+		local nextMap = Maps.nextAfter(currentMap.id)
+		if nextMap.id ~= currentMap.id then
+			buildMap(nextMap)
 		end
-	end
-end
-
-local function scheduleRotation()
-	ReplicatedStorage:SetAttribute("MapEndsAt", workspace:GetServerTimeNow() + Config.MapRotationSeconds)
-	task.delay(Config.MapRotationSeconds, function()
-		rotateMap()
-		scheduleRotation()
-	end)
-end
-if #Maps.List > 1 then
-	scheduleRotation()
-end
+	end,
+	boatOf = boatOf,
+	lobbySlot = function(player: Player)
+		local slot = slotOf[player]
+		return slot and lobby.Slots[slot]
+	end,
+	releaseBoat = releaseBoat,
+})
 
 print(Config.GameName .. " server started")
