@@ -58,6 +58,10 @@ jobs:
           done < <(find src -type f -name '*.luau' -print0 | sort -z)
           echo "PASS: $count script(s) compile"
 
+      # La prueba de z-fighting ejecuta los constructores reales contra un simulador de Roblox.
+      - name: Generate the overlap (z-fighting) harness
+        run: python tools/gen_overlap_harness.py
+
       - name: Run the Luau test suites
         shell: bash
         run: |

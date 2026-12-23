@@ -39,6 +39,57 @@ local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color
 	return part
 end
 
+-- Marcas planas sobre el hielo (escarcha, grietas, rayas, señales, pads). Cada tipo tiene su propia franja
+-- de altura (una lámina fina que no toca a las de otros tipos): así dos marcas que se pisan no comparten
+-- ni la cara de arriba ni los cantos, y no hay z-fighting (el parpadeo de dos caras en el mismo sitio).
+-- tests/luau/run-overlap-tests.luau comprueba que no haya caras coplanares solapadas.
+local MARK_THICKNESS = 0.05
+local LAYERS = { -- altura de la cara superior de cada tipo sobre el hielo (studs)
+	Frost = 0.08,
+	Crack = 0.15,
+	Line = 0.22,
+	Sign = 0.29,
+	Pad = 0.36,
+	PadArrow = 0.43,
+}
+
+-- `aim` tiene su origen sobre el hielo y su Z siguiendo el trazado (con la pendiente).
+local function flatMark(name: string, width: number, length: number, aim: CFrame, x: number, z: number, yaw: number, layerName: string, color: Color3, parent: Instance)
+	local top = LAYERS[layerName]
+	local part = newPart(
+		name,
+		Vector3.new(width, MARK_THICKNESS, length),
+		aim * CFrame.new(x, top - MARK_THICKNESS / 2, z) * CFrame.Angles(0, yaw, 0),
+		color,
+		parent
+	)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+-- Orientación sobre el hielo en un punto del trazado, inclinada con la pendiente.
+local function surfaceAim(frame): CFrame
+	local at = Vector3.new(frame.x, frame.y, frame.z)
+	return CFrame.lookAt(at, at + Vector3.new(frame.dx, frame.slope, frame.dz))
+end
+
+-- ¿Las muestras i-reach..i+reach son del mismo tramo recto y con la misma pendiente? (la escarcha ocupa
+-- varias muestras y es plana: donde la pendiente cambia, el hielo la atravesaría)
+local function inStraight(samples, i: number, reach: number): boolean
+	local count = #samples
+	local sector = samples[i].sector
+	for k = -reach, reach do
+		local other = samples[(i - 1 + k) % count + 1]
+		if other.sector ~= sector or other.curvature ~= 0 or math.abs(other.slope - samples[i].slope) > 0.003 then
+			return false
+		end
+	end
+	return true
+end
+
 local function point(sample): Vector3
 	return Vector3.new(sample.x, sample.y, sample.z)
 end
@@ -122,61 +173,31 @@ function TrackBuilder.build(boatConfig, map, opts)
 
 		-- Hielo "limpio": base clara y uniforme (el color no varía entre piezas: se solapan) con franjas
 		-- de escarcha translúcidas y grietas finas encima, repartidas sin patrón visible.
-		if i % 5 == 0 then
-			local frostWidth = a.width * iceRng:NextNumber(0.25, 0.6)
+		-- La escarcha va solo en rectas: en curvas con pendiente las losas del suelo se cruzan un poco y
+		-- una mancha grande quedaría a medias bajo el hielo.
+		if i % 5 == 0 and a.curvature == 0 and inStraight(samples, i, 4) then
+			local frostWidth = a.width * iceRng:NextNumber(0.2, 0.5)
 			local lateral = iceRng:NextNumber(-0.5, 0.5) * (a.width - frostWidth)
-			local frost = newPart(
-				"Frost",
-				Vector3.new(frostWidth, 0.04, iceRng:NextNumber(14, 30)),
-				aim * CFrame.new(lateral, 0.04, 0),
-				ICE_FROST,
-				marks
-			)
+			local frost = flatMark("Frost", frostWidth, iceRng:NextNumber(6, 12), aim, lateral, 0, 0, "Frost", ICE_FROST, marks)
 			frost.Transparency = 0.55
 			frost.Material = Enum.Material.Glass
-			frost.CanCollide = false
-			frost.CanQuery = false
-			frost.CanTouch = false
-			frost.CastShadow = false
 		end
 		if i % 6 == 0 then
-			local crack = newPart(
-				"Crack",
-				Vector3.new(0.16, 0.04, iceRng:NextNumber(7, 16)),
-				aim * CFrame.new(iceRng:NextNumber(-0.42, 0.42) * a.width, 0.045, 0) * CFrame.Angles(0, math.rad(iceRng:NextNumber(-40, 40)), 0),
-				Color3.fromRGB(245, 253, 255),
-				marks
-			)
+			local crackX = iceRng:NextNumber(-0.42, 0.42) * a.width
+			local crackYaw = math.rad(iceRng:NextNumber(-40, 40))
+			local crack = flatMark("Crack", 0.16, iceRng:NextNumber(7, 16), aim, crackX, 0, crackYaw, "Crack", Color3.fromRGB(245, 253, 255), marks)
 			crack.Transparency = 0.2
-			crack.CanCollide = false
-			crack.CanQuery = false
-			crack.CanTouch = false
-			crack.CastShadow = false
 		end
 
 		-- Líneas de borde discontinuas (cada dos muestras) y raya central (cada cuatro): dan referencia de
 		-- velocidad y de por dónde va la trazada.
 		if i % 2 == 0 then
 			for _, side in { -1, 1 } do
-				local dash = newPart(
-					"EdgeLine",
-					Vector3.new(1.2, 0.08, 5),
-					aim * CFrame.new(side * (a.width / 2 - 2), 0.05, 0),
-					Color3.fromRGB(245, 250, 255),
-					marks
-				)
-				dash.CanCollide = false
-				dash.CanQuery = false
-				dash.CanTouch = false
-				dash.CastShadow = false
+				flatMark("EdgeLine", 1.2, 4.6, aim, side * (a.width / 2 - 2), 0, 0, "Line", Color3.fromRGB(245, 250, 255), marks)
 			end
 		end
 		if i % 4 == 0 then
-			local dash = newPart("CenterLine", Vector3.new(0.8, 0.08, 6), aim * CFrame.new(0, 0.05, 0), Color3.fromRGB(255, 240, 200), marks)
-			dash.CanCollide = false
-			dash.CanQuery = false
-			dash.CanTouch = false
-			dash.CastShadow = false
+			flatMark("CenterLine", 0.8, 5.4, aim, 0, 0, 0, "Line", Color3.fromRGB(255, 240, 200), marks)
 		end
 
 		-- Muros a ambos lados, con rayas en el lado exterior de las curvas cerradas.
@@ -205,11 +226,14 @@ function TrackBuilder.build(boatConfig, map, opts)
 			wall.CastShadow = false
 			wall.CustomPhysicalProperties = wallProps
 
-			-- Lo que se ve: mismo trazado y misma base, mucho más bajo, sin colisión.
+			-- Lo que se ve: mismo trazado y misma base, mucho más bajo, sin colisión. Los tramos de distinto
+			-- color se solapan en las juntas de las curvas, así que cada color sobresale un poco más que el
+			-- anterior (nivel 0 arena, 1 blanco, 2 rojo): sus caras nunca coinciden en el mismo plano.
+			local level = if color == WALL then 0 elseif color == WHITE then 1 else 2
 			local lookMid = (ea + eb) / 2 + Vector3.new(0, WALL_VISIBLE_HEIGHT / 2 - 1, 0)
 			local look = newPart(
 				"WallLook",
-				Vector3.new(WALL_THICKNESS, WALL_VISIBLE_HEIGHT, length),
+				Vector3.new(WALL_THICKNESS + 0.3 * level, WALL_VISIBLE_HEIGHT + 0.3 * level, length),
 				CFrame.lookAt(lookMid, lookMid + (eb - ea)),
 				color,
 				wallLooks
@@ -229,16 +253,7 @@ function TrackBuilder.build(boatConfig, map, opts)
 				local stripes = index
 				for k = 0, stripes - 1 do
 					local frame = TrackLayout.frameAt(layout, curveStart - before + k * 5)
-					local at = Vector3.new(frame.x, frame.y + 0.06, frame.z)
-					local mark = newPart(
-						"BrakeMark",
-						Vector3.new(frame.width, 0.1, 2),
-						CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)),
-						RED,
-						marks
-					)
-					mark.CanCollide = false
-					mark.CanQuery = false
+					flatMark("BrakeMark", frame.width, 2, surfaceAim(frame), 0, 0, 0, "Sign", RED, marks)
 				end
 			end
 		end
@@ -249,19 +264,9 @@ function TrackBuilder.build(boatConfig, map, opts)
 	for _, name in map.jumps do
 		local jumpStart, jumpLength = TrackLayout.sectorRange(layout, name)
 		if jumpStart and jumpLength and map.jump then
-			local function strip(distance: number, depth: number, color: Color3, width: number?)
+			local function strip(distance: number, depth: number, color: Color3)
 				local frame = TrackLayout.frameAt(layout, distance)
-				local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
-				local tilt = math.atan(frame.slope)
-				local mark = newPart(
-					"JumpMark",
-					Vector3.new(width or frame.width, 0.1, depth),
-					CFrame.lookAt(at, at + Vector3.new(frame.dx, 0, frame.dz)) * CFrame.Angles(tilt, 0, 0),
-					color,
-					marks
-				)
-				mark.CanCollide = false
-				mark.CanQuery = false
+				local mark = flatMark("JumpMark", frame.width, depth, surfaceAim(frame), 0, 0, 0, "Sign", color, marks)
 				mark.Material = Enum.Material.Neon
 			end
 			for k = 1, 4 do
@@ -284,44 +289,23 @@ function TrackBuilder.build(boatConfig, map, opts)
 	local chevronAngle = math.rad(45)
 	for _, distance in TrackLayout.padDistances(layout) do
 		local frame = TrackLayout.frameAt(layout, distance)
-		local at = Vector3.new(frame.x, frame.y + 0.07, frame.z)
-		local aim = CFrame.lookAt(at, at + Vector3.new(frame.dx, frame.slope, frame.dz))
-		local base = newPart("Pad", Vector3.new(frame.width * boatConfig.PadWidthScale, 0.14, boatConfig.PadLength), aim, PAD, pads)
-		base.CanCollide = false
-		base.CanTouch = false
-		base.CastShadow = false
+		local aim = surfaceAim(frame)
+		local base = flatMark("Pad", frame.width * boatConfig.PadWidthScale, boatConfig.PadLength, aim, 0, 0, 0, "Pad", PAD, pads)
+		base.CanQuery = true -- el cliente la usa para saber si el bote está encima
 		for _, zOffset in { 4.5, 0, -4.5 } do
 			for _, side in { -1, 1 } do
 				local barLength = 5
-				local center = Vector3.new(side * math.sin(chevronAngle) * barLength / 2, 0.1, zOffset - 1.5 + math.cos(chevronAngle) * barLength / 2)
-				local bar = newPart(
-					"PadArrow",
-					Vector3.new(0.9, 0.1, barLength),
-					aim * CFrame.new(center) * CFrame.Angles(0, side * chevronAngle, 0),
-					PAD_GLOW,
-					pads
-				)
+				local x = side * math.sin(chevronAngle) * barLength / 2
+				local z = zOffset - 1.5 + math.cos(chevronAngle) * barLength / 2
+				local bar = flatMark("PadArrow", 0.9, barLength, aim, x, z, side * chevronAngle, "PadArrow", PAD_GLOW, pads)
 				bar.Material = Enum.Material.Neon
-				bar.CanCollide = false
-				bar.CanQuery = false
-				bar.CanTouch = false
-				bar.CastShadow = false
 			end
 		end
 	end
 
 	-- Línea de salida y parrilla de 8 puestos (2 columnas x 4 filas) detrás de ella.
 	local startFrame = TrackLayout.frameAt(layout, START_DISTANCE)
-	local startAt = Vector3.new(startFrame.x, startFrame.y + 0.06, startFrame.z)
-	local line = newPart(
-		"StartLine",
-		Vector3.new(startFrame.width - WALL_THICKNESS, 0.1, 3),
-		CFrame.lookAt(startAt, startAt + Vector3.new(startFrame.dx, 0, startFrame.dz)),
-		Color3.fromRGB(30, 30, 30),
-		marks
-	)
-	line.CanCollide = false
-	line.CanQuery = false
+	flatMark("StartLine", startFrame.width - WALL_THICKNESS, 3, surfaceAim(startFrame), 0, 0, 0, "Sign", Color3.fromRGB(30, 30, 30), marks)
 
 	local slots = {}
 	for row = 0, GRID_ROWS - 1 do
