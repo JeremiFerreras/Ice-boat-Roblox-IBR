@@ -68,6 +68,8 @@ local lobby = TrackBuilder.build(Config.Boat, Maps.Lobby, {
 })
 attach(lobby.Folder, newFolder("LobbyLooks"))
 
+Scenery.loadMeshes()
+
 local builtId = nil
 while true do
 	local id = ReplicatedStorage:GetAttribute("CurrentMap")
