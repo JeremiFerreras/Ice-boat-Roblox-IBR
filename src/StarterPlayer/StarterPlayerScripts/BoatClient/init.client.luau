@@ -31,7 +31,7 @@ local braking = false
 ContextActionService:BindActionAtPriority("IceBoatBrake", function(_, state)
 	braking = state == Enum.UserInputState.Begin
 	return Enum.ContextActionResult.Sink -- evita que Espacio haga saltar y bajarse
-end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA, Enum.PlayerActions.CharacterJump)
 
 local function readBoost(): boolean
 	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
@@ -60,7 +60,12 @@ local function getHull(): BasePart?
 	local hull = model and model.PrimaryPart
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if hull and humanoid and humanoid.SeatPart and humanoid.SeatPart:IsDescendantOf(model) then
+	local localSeatConfirmed = humanoid ~= nil
+		and humanoid.SeatPart ~= nil
+		and humanoid.SeatPart:IsDescendantOf(model)
+	local serverSeatConfirmed = player:GetAttribute("BoatSeated") == true
+	-- SeatPart puede llegar después por replicación; el atributo solo se activa tras verificación del servidor.
+	if hull and humanoid and (localSeatConfirmed or serverSeatConfirmed) then
 		return hull
 	end
 	return nil

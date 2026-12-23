@@ -84,6 +84,8 @@ readyRemote.Parent = ReplicatedStorage
 local slotOwner: { [number]: Player } = {}
 local slotOf: { [Player]: number } = {}
 local boatOf: { [Player]: any } = {}
+local seatConnectionOf: { [Player]: RBXScriptConnection } = {}
+local seatWorkerOf: { [Player]: any } = {}
 
 -- Puesto del jugador en el lobby (se conserva mientras esté conectado).
 local function claimSlot(player: Player): number
@@ -101,6 +103,14 @@ local function claimSlot(player: Player): number
 end
 
 local function removeBoat(player: Player)
+	local connection = seatConnectionOf[player]
+	if connection then
+		connection:Disconnect()
+		seatConnectionOf[player] = nil
+	end
+	seatWorkerOf[player] = nil
+	player:SetAttribute("BoatSeated", false)
+
 	local boat = boatOf[player]
 	if boat then
 		boat.Model:Destroy()
@@ -108,8 +118,19 @@ local function removeBoat(player: Player)
 	end
 end
 
--- Seat:Sit puede coincidir con la muerte o sustitución del personaje. Valida el estado
--- actual y protege la llamada ante esa pequeña carrera entre la comprobación y el motor.
+-- El asiento puede tardar en aceptar el Humanoid aunque Seat:Sit no lance error.
+-- Además, Roblox aplica un cooldown al volver a sentar a un personaje que acaba de levantarse.
+local SEAT_RETRY_INTERVAL = 0.25
+local SEAT_RESEAT_DELAY = 3.2
+
+local function isSeatedInBoat(humanoid: Humanoid, boat): boolean
+	return boat.Seat.Parent ~= nil
+		and boat.Seat.Occupant == humanoid
+		and humanoid.SeatPart == boat.Seat
+		and humanoid.Sit
+end
+
+-- Hace un intento y solo devuelve true cuando el motor confirma la relación asiento/personaje.
 local function sitIfAlive(player: Player, character: Model, humanoid: Humanoid, boat): boolean
 	if player.Parent ~= Players or player.Character ~= character then
 		return false
@@ -117,33 +138,85 @@ local function sitIfAlive(player: Player, character: Model, humanoid: Humanoid, 
 	if not humanoid:IsDescendantOf(character) or humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
 		return false
 	end
-	if not (boat and boat.Model.Parent and boat.Seat.Parent) then
+	if not (boat and boat.Model.Parent and boat.Seat.Parent and boat.Seat:IsDescendantOf(workspace)) then
 		return false
 	end
 
-	-- Seat:Sit requiere que tanto el asiento como el personaje estén dentro de Workspace.
-	-- CharacterAdded puede dispararse antes de que el modelo termine de entrar en el mundo.
 	local rootPart = humanoid.RootPart
-	if not character:IsDescendantOf(workspace)
-		or not boat.Seat:IsDescendantOf(workspace)
-		or not rootPart
-		or not rootPart:IsDescendantOf(workspace)
-		or (boat.Seat.Occupant ~= nil and boat.Seat.Occupant ~= humanoid)
-	then
+	if not character:IsDescendantOf(workspace) or not rootPart or not rootPart:IsDescendantOf(workspace) then
+		return false
+	end
+	if isSeatedInBoat(humanoid, boat) then
+		player:SetAttribute("BoatSeated", true)
+		return true
+	end
+	if boat.Seat.Occupant ~= nil and boat.Seat.Occupant ~= humanoid then
 		return false
 	end
 
+	boat.Seat.Disabled = false
 	local ok, err = pcall(function()
 		boat.Seat:Sit(humanoid)
 	end)
-	if not ok then
-		-- Solo informa de fallos inesperados; morir justo al sentarse es un caso normal.
-		if player.Character == character and humanoid:IsDescendantOf(character) and humanoid.Health > 0 and boat.Seat.Parent then
-			warn("[Boat] No se pudo sentar a " .. player.Name .. ": " .. tostring(err))
-		end
-		return false
+	if not ok and player.Character == character and humanoid.Health > 0 then
+		warn("[Boat] No se pudo sentar a " .. player.Name .. ": " .. tostring(err))
 	end
-	return true
+
+	-- Seat:Sit no devuelve un resultado; no confundas una llamada sin excepción con estar sentado.
+	if isSeatedInBoat(humanoid, boat) then
+		player:SetAttribute("BoatSeated", true)
+		return true
+	end
+	player:SetAttribute("BoatSeated", false)
+	return false
+end
+
+-- Reintenta hasta que el servidor confirme Occupant + SeatPart, o el personaje/bote deje de existir.
+local function enforceSeated(player: Player, character: Model, humanoid: Humanoid, boat, onConfirmed)
+	if seatWorkerOf[player] == boat then
+		return
+	end
+	seatWorkerOf[player] = boat
+	task.spawn(function()
+		local started = os.clock()
+		local warned = false
+		local nextAttempt = 0
+
+		while player.Parent == Players
+			and player.Character == character
+			and boatOf[player] == boat
+			and boat.Model.Parent ~= nil
+			and boat.Seat.Parent ~= nil
+			and humanoid.Parent == character
+			and humanoid.Health > 0
+		do
+			if isSeatedInBoat(humanoid, boat) then
+				player:SetAttribute("BoatSeated", true)
+				if onConfirmed then
+					onConfirmed()
+				end
+				break
+			end
+
+			local now = os.clock()
+			if now >= nextAttempt then
+				sitIfAlive(player, character, humanoid, boat)
+				nextAttempt = now + SEAT_RETRY_INTERVAL
+			end
+			if not warned and now - started >= 8 then
+				warn("[Boat] Sigue esperando para sentar a " .. player.Name .. "; se continuará reintentando.")
+				warned = true
+			end
+			task.wait(0.1)
+		end
+
+		if player.Parent == Players and player.Character == character and not isSeatedInBoat(humanoid, boat) then
+			player:SetAttribute("BoatSeated", false)
+		end
+		if seatWorkerOf[player] == boat then
+			seatWorkerOf[player] = nil
+		end
+	end)
 end
 
 local function releaseBoat(player: Player)
@@ -155,7 +228,12 @@ local function releaseBoat(player: Player)
 		end)
 	end
 end
-readyRemote.OnServerEvent:Connect(releaseBoat)
+readyRemote.OnServerEvent:Connect(function(player)
+	-- No se libera el bote hasta que el servidor confirme que el jugador sí está sentado.
+	if player:GetAttribute("BoatSeated") == true then
+		releaseBoat(player)
+	end
+end)
 
 -- Crea el bote del jugador en su puesto del lobby y lo sienta dentro.
 local race
@@ -164,36 +242,63 @@ local function spawnBoat(player: Player, character: Model, humanoid: Humanoid)
 		race.dropRacer(player) -- si estaba corriendo, pierde su puesto
 	end
 	removeBoat(player)
-	local boat = BoatBuilder.create(player, lobby.Slots[claimSlot(player)], Config.Boat, boatsFolder)
+	player:SetAttribute("BoatSeated", false)
+
+	local slot = lobby.Slots[claimSlot(player)]
+	local boat = BoatBuilder.create(player, slot, Config.Boat, boatsFolder)
 	boatOf[player] = boat
 
-	-- Aparece directo en su bote.
+	-- Desactiva el salto para que los controles de teclado, mando y móvil no desmonten al jugador.
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+
+	-- StreamingEnabled: solicita cargar el suelo del puesto antes de mover allí al personaje.
+	-- El bote es Persistent; esta solicitud complementa esa persistencia para el escenario.
+	task.spawn(function()
+		pcall(function()
+			player:RequestStreamAroundAsync(boat.Seat.Position, 4)
+		end)
+	end)
+
+	-- Aparece directo encima del asiento. El bote permanece anclado hasta que el cliente esté listo.
 	boat.Hull.Anchored = true
 	character:PivotTo(boat.Seat.CFrame * CFrame.new(0, 2.5, 0))
 
-	-- Deja que Roblox complete el alta del personaje y actualice su RootPart antes de Seat:Sit.
-	RunService.Heartbeat:Wait()
-	if boatOf[player] == boat and player.Character == character then
-		sitIfAlive(player, character, humanoid, boat)
+	local fallbackReleaseStarted = false
+	local function onSeatedConfirmed()
+		player:SetAttribute("BoatSeated", true)
+		if fallbackReleaseStarted then
+			return
+		end
+		fallbackReleaseStarted = true
+		-- Si el cliente no envía BoatReady, libera el bote cuando el jugador ya esté sentado.
+		task.delay(6, function()
+			if boatOf[player] == boat and player:GetAttribute("BoatSeated") == true then
+				releaseBoat(player)
+			end
+		end)
 	end
-	task.delay(6, function() -- por si el cliente nunca avisa
-		if boatOf[player] == boat then
-			releaseBoat(player)
+
+	-- Conecta antes del primer intento para no perder el evento Seated durante la inicialización.
+	seatConnectionOf[player] = humanoid.Seated:Connect(function(active, currentSeatPart)
+		if active and currentSeatPart == boat.Seat then
+			onSeatedConfirmed()
+			return
+		end
+		player:SetAttribute("BoatSeated", false)
+		if not active then
+			task.delay(SEAT_RESEAT_DELAY, function()
+				if boatOf[player] == boat and player.Character == character then
+					enforceSeated(player, character, humanoid, boat, onSeatedConfirmed)
+				end
+			end)
 		end
 	end)
 
-	-- Si se baja (salto, choque), vuelve a sentarse.
-	humanoid.Seated:Connect(function(active)
-		if active then
-			return
-		end
-		task.delay(0.25, function()
-			-- Si ya volvió a sentarse durante la espera, no repitas la operación.
-			if humanoid.SeatPart == nil then
-				sitIfAlive(player, character, humanoid, boat)
-			end
-		end)
-	end)
+	-- Espera a que el rig se registre y luego fuerza el asiento con reintentos verificados.
+	RunService.Heartbeat:Wait()
+	if boatOf[player] == boat and player.Character == character then
+		enforceSeated(player, character, humanoid, boat, onSeatedConfirmed)
+	end
 end
 
 local function onCharacter(player: Player, character: Model)

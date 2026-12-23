@@ -65,7 +65,9 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	seat.Color = HULL
 	seat.Material = Enum.Material.SmoothPlastic
 	seat.CollisionGroup = "Boats"
+	seat.Disabled = false
 	seat.CanCollide = false
+	seat.CanTouch = true
 	seat.Massless = true
 	seat.Parent = model
 
