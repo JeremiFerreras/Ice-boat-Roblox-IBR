@@ -72,6 +72,8 @@ local function applyTheme(name: string?)
 	light = theme.light
 end
 
+local pause: (() -> ())? -- reparte la construcción entre frames (ver Scenery.build)
+
 local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -87,6 +89,9 @@ local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
+	if pause then
+		pause()
+	end
 	return p
 end
 
@@ -110,12 +115,69 @@ local function folder(name: string, parent: Instance)
 	return f
 end
 
+-- Mallas de la palmera (una por color). size y center son los de cada .obj a escala 1.
+local PALM_MESHES = {
+	trunk = { id = 81524506412267, size = Vector3.new(2.05, 9.6, 1.2), center = Vector3.new(0.425, 4.8, 0) },
+	leaf = { id = 137185971829194, size = Vector3.new(11.411, 3.487, 12.679), center = Vector3.new(-0.797, -1.631, -0.487) },
+	leafLight = { id = 114037419295679, size = Vector3.new(13.31, 3.487, 12.679), center = Vector3.new(0.153, -1.631, 0.487) },
+	coconuts = { id = 95682469869848, size = Vector3.new(1.9, 0.9, 1.3), center = Vector3.new(0, -0.8, 0) },
+}
+local palmTemplates: { [string]: MeshPart }? = nil
+
+-- Descarga las mallas (cede). Si alguna falla, las palmeras se arman con piezas como antes.
+function Scenery.loadMeshes()
+	local AssetService = game:GetService("AssetService")
+	local loaded = {}
+	for key, mesh in PALM_MESHES do
+		local ok, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromAssetId(mesh.id), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+				RenderFidelity = Enum.RenderFidelity.Precise,
+			})
+		end)
+		if not ok then
+			warn("No se pudo cargar la malla de palmera " .. key .. ": " .. tostring(result))
+			return
+		end
+		loaded[key] = result
+	end
+	palmTemplates = loaded
+end
+
+local function meshPart(name: string, key: string, scale: number, frame: CFrame, color: Color3, material: Enum.Material, parent: Instance)
+	local mesh = PALM_MESHES[key]
+	local p = (palmTemplates :: any)[key]:Clone()
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = mesh.size * scale
+	p.CFrame = frame * CFrame.new(mesh.center * scale)
+	p.Color = color
+	p.Material = material
+	p.Parent = parent
+	if pause then
+		pause()
+	end
+end
+
 -- Palmera: tronco que se curva un poco (tramos algo desplazados) y copa de hojas largas que cuelgan.
 local function palm(position: Vector3, scale: number, parent: Instance)
 	local yaw = (position.X * 7 + position.Z * 13) % 6.28
 	local lean = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
 	local segmentHeight = 3.2 * scale
 	local top = position
+	if palmTemplates then
+		top = position + Vector3.new(0, 3 * segmentHeight, 0) + lean * (2.1 * scale)
+		meshPart("Trunk", "trunk", scale, CFrame.new(position) * CFrame.Angles(0, -yaw, 0), TRUNK, Enum.Material.Wood, parent)
+		local crown = CFrame.new(top) * CFrame.Angles(0, yaw, 0)
+		meshPart("Frond", "leaf", scale, crown, LEAF, Enum.Material.Grass, parent)
+		meshPart("Frond", "leafLight", scale, crown, LEAF_LIGHT, Enum.Material.Grass, parent)
+		meshPart("Coconut", "coconuts", scale, CFrame.new(top), Color3.fromRGB(92, 64, 40), Enum.Material.SmoothPlastic, parent)
+		return
+	end
 	for step = 1, 3 do
 		local center = top + Vector3.new(0, segmentHeight / 2, 0)
 		column("Trunk", segmentHeight, (1.4 - step * 0.2) * scale, center, TRUNK, Enum.Material.Wood, parent)
@@ -312,7 +374,15 @@ local function lighting()
 	clouds.Parent = workspace.Terrain
 end
 
-function Scenery.build(track)
+-- Luces y cielo del tema. Lo llama el servidor (se replica solo).
+function Scenery.applyLighting(themeName: string?)
+	applyTheme(themeName)
+	lighting()
+end
+
+-- Devuelve el paisaje sin parentar: lo coloca quien lo llama. `yield` (opcional) se llama tras cada pieza.
+function Scenery.build(track, yield: (() -> ())?)
+	pause = yield
 	local layout = track.Layout
 	local samples = layout.samples
 	local count = #samples
@@ -321,9 +391,8 @@ function Scenery.build(track)
 	local rng = Random.new(20261220)
 
 	applyTheme(track.Map and track.Map.theme)
-	lighting()
-
-	local root = folder("Scenery", workspace)
+	local root = Instance.new("Folder")
+	root.Name = "Scenery"
 	local shoulderFolder = folder("Shoulders", root)
 	local treeFolder = folder("Trees", root)
 	local propFolder = folder("Props", root)
@@ -476,6 +545,7 @@ function Scenery.build(track)
 	end
 
 	startArch(track, propFolder)
+	pause = nil
 	return root
 end
 

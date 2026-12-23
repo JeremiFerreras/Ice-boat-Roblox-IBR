@@ -12,7 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "overlap-harness"
-BUILDERS = ["TrackBuilder", "Scenery", "BoatBuilder"]
+BUILDERS = {
+    "TrackBuilder": ROOT / "src" / "ReplicatedStorage" / "Shared" / "TrackBuilder" / "init.luau",
+    "Scenery": ROOT / "src" / "ReplicatedStorage" / "Shared" / "Scenery" / "init.luau",
+    "BoatBuilder": ROOT / "src" / "ServerScriptService" / "BoatBuilder" / "init.luau",
+}
 
 GLOBALS = [
     "game", "workspace", "Instance", "Vector3", "CFrame", "Color3", "Enum", "Random",
@@ -29,8 +33,8 @@ def prefix() -> str:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in BUILDERS:
-        source = (ROOT / "src" / "ServerScriptService" / name / "init.luau").read_text(encoding="utf-8")
+    for name, source_path in BUILDERS.items():
+        source = source_path.read_text(encoding="utf-8")
         (OUT / f"{name}.luau").write_text(prefix() + source, encoding="utf-8")
     print(f"Generated {len(BUILDERS)} harness script(s) in {OUT.relative_to(ROOT)}")
 

@@ -26,6 +26,8 @@ local WALL = Color3.fromRGB(240, 224, 186) -- muros de arena clara
 local RED = Color3.fromRGB(240, 112, 72) -- coral (franjas de curva y de frenado)
 local WHITE = Color3.fromRGB(250, 248, 240)
 
+local pause: (() -> ())? -- reparte la construcción entre frames (opts.yield)
+
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -36,6 +38,9 @@ local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
+	if pause then
+		pause()
+	end
 	return part
 end
 
@@ -112,9 +117,11 @@ local THEMES = {
 }
 local WARNING = Color3.fromRGB(255, 214, 40) -- amarillo de aviso de la rampa de salto
 
--- opts (opcional): { name = "Track", offset = Vector3 (desplaza todo), spawn = true }
+-- opts (opcional): { name = "Track", offset = Vector3 (desplaza todo), spawn = true, parent = true,
+-- yield = función llamada tras cada pieza, parts = "physics" (servidor) | "looks" (cliente) | nil (todo) }
 function TrackBuilder.build(boatConfig, map, opts)
 	opts = opts or {}
+	pause = opts.yield
 	map = map or Maps.List[1]
 	local theme = THEMES[map.theme] or THEMES.verano
 	WALL, RED = theme.wall, theme.stripe
@@ -355,7 +362,19 @@ function TrackBuilder.build(boatConfig, map, opts)
 		minY += offset.Y
 	end
 
-	folder.Parent = workspace
+	pause = nil
+	-- Muros visibles y marcas no tienen colisión: los crea cada cliente y el servidor no los replica.
+	if opts.parts == "physics" then
+		wallLooks:Destroy()
+		marks:Destroy()
+	elseif opts.parts == "looks" then
+		for _, child in { floors, walls, pads, spawn, ground } do
+			child:Destroy()
+		end
+	end
+	if opts.parent ~= false then
+		folder.Parent = workspace
+	end
 	return {
 		Folder = folder,
 		Slots = slots,

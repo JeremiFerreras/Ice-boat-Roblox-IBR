@@ -8,6 +8,7 @@
 -- Antes de ejecutarla hay que generar los constructores adaptados:
 --   python3 tools/gen_overlap_harness.py
 local Detector = require("./overlap-detector")
+-- El simulador no contiene la geometría real de MeshPart; la prueba cubre las Parts de fallback.
 
 local function check(name, condition)
 	if not condition then
@@ -183,7 +184,13 @@ for _, map in Maps.List do
 			end
 		end
 		local t0 = os.clock()
-		local track = TrackBuilder.build(Config.Boat, map)
+		local yieldedParts = 0
+		local track = TrackBuilder.build(Config.Boat, map, {
+			yield = function()
+				yieldedParts += 1
+			end,
+		})
+		check("TrackBuilder ejecuta opts.yield para la generación incremental", yieldedParts > 0)
 		Scenery.build(track)
 		-- El servidor también construye el lobby, apartado.
 		TrackBuilder.build(Config.Boat, Maps.Lobby, {

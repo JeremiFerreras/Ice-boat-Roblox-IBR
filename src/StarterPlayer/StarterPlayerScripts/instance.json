@@ -22,10 +22,12 @@
   ],
   "children": [
     "StarterPlayer/StarterPlayerScripts/BoatClient",
-    "StarterPlayer/StarterPlayerScripts/RaceClient"
+    "StarterPlayer/StarterPlayerScripts/RaceClient",
+    "StarterPlayer/StarterPlayerScripts/SceneryClient"
   ],
   "layout": [
     false,
+    true,
     true,
     true
   ]
