@@ -41,9 +41,15 @@ local THEMES = {
 			SUN = Color3.fromRGB(255, 204, 72), TURQUOISE = Color3.fromRGB(46, 190, 204), WARM_STONE = Color3.fromRGB(226, 204, 160),
 		},
 		light = {
-			clock = 13.2, brightness = 3, ambient = Color3.fromRGB(150, 160, 175), atmColor = Color3.fromRGB(150, 195, 245),
-			atmDecay = Color3.fromRGB(235, 210, 165), density = 0.24, glare = 0.3, haze = 1.0, tint = Color3.fromRGB(255, 248, 236),
-			saturation = 0.2, rays = 0.08, cloudCover = 0.45, cloudColor = Color3.fromRGB(255, 255, 255),
+			-- Tarde luminosa pero suave: menos exposición y reflejo para que el hielo conserve detalle.
+			clock = 14.9, brightness = 2.0, exposure = -0.25,
+			ambient = Color3.fromRGB(116, 123, 126), outdoorAmbient = Color3.fromRGB(143, 150, 151),
+			diffuse = 0.42, specular = 0.32,
+			atmColor = Color3.fromRGB(214, 219, 212), atmDecay = Color3.fromRGB(145, 151, 150),
+			density = 0.27, glare = 0.08, haze = 1.35, tint = Color3.fromRGB(246, 242, 232),
+			saturation = 0.06, contrast = 0.10,
+			bloomIntensity = 0.12, bloomSize = 20, bloomThreshold = 1.85,
+			rays = 0.025, cloudCover = 0.42, cloudDensity = 0.48, cloudColor = Color3.fromRGB(229, 232, 227),
 		},
 	},
 	atardecer = {
@@ -54,9 +60,15 @@ local THEMES = {
 			SUN = Color3.fromRGB(255, 170, 60), TURQUOISE = Color3.fromRGB(78, 120, 190), WARM_STONE = Color3.fromRGB(190, 120, 92),
 		},
 		light = {
-			clock = 17.7, brightness = 2.4, ambient = Color3.fromRGB(170, 120, 112), atmColor = Color3.fromRGB(255, 176, 126),
-			atmDecay = Color3.fromRGB(255, 112, 72), density = 0.32, glare = 0.6, haze = 1.6, tint = Color3.fromRGB(255, 228, 204),
-			saturation = 0.25, rays = 0.2, cloudCover = 0.6, cloudColor = Color3.fromRGB(255, 190, 150),
+			-- Atardecer cálido, sin quemar los blancos ni teñir todo de naranja.
+			clock = 17.7, brightness = 2.0, exposure = -0.18,
+			ambient = Color3.fromRGB(112, 94, 90), outdoorAmbient = Color3.fromRGB(153, 125, 117),
+			diffuse = 0.40, specular = 0.32,
+			atmColor = Color3.fromRGB(238, 183, 148), atmDecay = Color3.fromRGB(173, 111, 97),
+			density = 0.30, glare = 0.12, haze = 1.7, tint = Color3.fromRGB(248, 233, 219),
+			saturation = 0.10, contrast = 0.11,
+			bloomIntensity = 0.13, bloomSize = 22, bloomThreshold = 1.85,
+			rays = 0.06, cloudCover = 0.55, cloudDensity = 0.50, cloudColor = Color3.fromRGB(236, 210, 190),
 		},
 	},
 }
@@ -337,12 +349,16 @@ local function lighting()
 		return inst
 	end
 
-	-- Verano: sol alto, cielo azul intenso, bruma cálida en el horizonte, colores vivos.
+	-- Luz de tarde controlada: conserva contraste y detalle en el hielo, sin reflejos quemados.
 	Lighting.ClockTime = light.clock
 	Lighting.Brightness = light.brightness
-	Lighting.OutdoorAmbient = light.ambient
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.ExposureCompensation = light.exposure
+	Lighting.Ambient = light.ambient
+	Lighting.OutdoorAmbient = light.outdoorAmbient
+	Lighting.EnvironmentDiffuseScale = light.diffuse
+	Lighting.EnvironmentSpecularScale = light.specular
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.35
 
 	local atmosphere = ensure("Atmosphere", "IceAtmosphere") :: Atmosphere
 	atmosphere.Density = light.density
@@ -354,13 +370,13 @@ local function lighting()
 
 	local color = ensure("ColorCorrectionEffect", "IceColor") :: ColorCorrectionEffect
 	color.Saturation = light.saturation
-	color.Contrast = 0.06
+	color.Contrast = light.contrast
 	color.TintColor = light.tint
 
 	local bloom = ensure("BloomEffect", "IceBloom") :: BloomEffect
-	bloom.Intensity = 0.3
-	bloom.Size = 24
-	bloom.Threshold = 1.6
+	bloom.Intensity = light.bloomIntensity
+	bloom.Size = light.bloomSize
+	bloom.Threshold = light.bloomThreshold
 
 	local rays = ensure("SunRaysEffect", "IceRays") :: SunRaysEffect
 	rays.Intensity = light.rays
@@ -369,7 +385,7 @@ local function lighting()
 	-- Nubes de verano: pocas, blancas y esponjosas.
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Cover = light.cloudCover
-	clouds.Density = 0.6
+	clouds.Density = light.cloudDensity
 	clouds.Color = light.cloudColor
 	clouds.Parent = workspace.Terrain
 end
