@@ -16,6 +16,14 @@
           },
           "text": "Workspace",
           "children": []
+        },
+        {
+          "tag": "bool",
+          "attributes": {
+            "name": "StreamingEnabled"
+          },
+          "text": "true",
+          "children": []
         }
       ]
     }

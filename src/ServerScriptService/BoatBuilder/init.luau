@@ -107,6 +107,8 @@ function BoatBuilder.create(player: Player, base: CFrame, boatConfig, parent: In
 	end
 
 	model.PrimaryPart = hull
+	-- Con streaming, los botes lejanos deben seguir llegando a todos (minimapa) y completos.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = parent
 
 	for _, part in welded do

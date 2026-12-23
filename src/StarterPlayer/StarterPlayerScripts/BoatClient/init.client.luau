@@ -95,7 +95,7 @@ local function groundHit(hull: BasePart, reach: number?): RaycastResult?
 	return nil
 end
 
--- El suelo del circuito no tiene colisión con los botes: el bote flota a HoverHeight del suelo y lo
+-- El suelo del circuito no choca con los botes: el bote flota a HoverHeight del suelo y lo
 -- sigue con rayos. Así no hay falsos choques en las juntas entre piezas del suelo.
 local padParams = OverlapParams.new()
 padParams.FilterType = Enum.RaycastFilterType.Include
@@ -150,6 +150,10 @@ local announcedHull: BasePart? = nil
 local lastGround: CFrame? = nil
 local wasAnchored = false -- el servidor lo coloca anclado (parrilla, vuelta al lobby): al soltarlo se reinicia
 local airTime = 0
+-- Con StreamingEnabled el suelo puede no haber llegado aún a este cliente: el bote no se suelta ni se
+-- mueve hasta que el rayo lo encuentra.
+local readyPending = false -- falta avisar al servidor de que puede soltar el bote
+local holdCFrame: CFrame? = nil -- donde se sujeta el bote mientras falta el suelo
 local airborne = false -- en vuelo tras el labio de una rampa de salto
 local prevVy: number? = nil -- velocidad vertical tangente al suelo del frame anterior
 
@@ -166,6 +170,12 @@ RunService.Heartbeat:Connect(function(dt)
 		airTime = 0
 		airborne = false
 		prevVy = nil
+		curUp = Vector3.yAxis
+		readyPending = true
+		holdCFrame = hull.CFrame
+	end
+	if readyPending and groundHit(hull) then
+		readyPending = false
 		readyRemote:FireServer() -- el servidor suelta el bote (nace anclado)
 	end
 	if hull.Anchored then
@@ -187,6 +197,19 @@ RunService.Heartbeat:Connect(function(dt)
 		curUp = Vector3.yAxis
 		trackIndex = nil
 		forcedBoostUntil = 0
+		holdCFrame = hull.CFrame
+	end
+
+	-- Recién colocado y suelto: pregunta si ya existe el suelo antes de dejarlo caer.
+	if holdCFrame then
+		if groundHit(hull) then
+			holdCFrame = nil
+		else
+			hull.CFrame = holdCFrame
+			hull.AssemblyLinearVelocity = Vector3.zero
+			hull.AssemblyAngularVelocity = Vector3.zero
+			return
+		end
 	end
 
 	local cf = hull.CFrame

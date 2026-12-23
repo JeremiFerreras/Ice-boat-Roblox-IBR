@@ -56,6 +56,8 @@ function RaceServer.start(ctx)
 		boat.Hull.Anchored = true
 		boat.Hull.AssemblyLinearVelocity = Vector3.zero
 		boat.Hull.AssemblyAngularVelocity = Vector3.zero
+		-- Pide que la zona de destino se vaya cargando en el cliente (sin esperar).
+		task.spawn(pcall, player.RequestStreamAroundAsync, player, slot.Position)
 		boat.Model:PivotTo(slot * CFrame.new(0, HULL_LIFT, 0))
 	end
 
