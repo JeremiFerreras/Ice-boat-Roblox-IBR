@@ -211,7 +211,7 @@ local function surfboard(position: Vector3, facing: Vector3, parent: Instance)
 	local at = CFrame.lookAt(position, position + facing)
 	local color = BOARD_COLORS[math.floor(position.X + position.Z) % #BOARD_COLORS + 1]
 	local board = part("Board", Vector3.new(2.2, 7.5, 0.35), at * CFrame.new(0, 3.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), color, Enum.Material.SmoothPlastic, parent)
-	part("BoardStripe", Vector3.new(0.5, 7.5, 0.42), board.CFrame, WHITE, Enum.Material.SmoothPlastic, parent)
+	part("BoardStripe", Vector3.new(0.5, 7.3, 0.5), board.CFrame, WHITE, Enum.Material.SmoothPlastic, parent)
 end
 
 -- Castillo de arena con cuatro torres, torreón y bandera.
@@ -240,7 +240,7 @@ local function startArch(track, parent: Instance)
 	for _, side in { -1, 1 } do
 		part("ArchPost", Vector3.new(3, 22, 3), CFrame.new(center + right * side * half + Vector3.new(0, 11, 0)) * (aim - aim.Position), CORAL, Enum.Material.SmoothPlastic, parent)
 	end
-	local beam = part("ArchBeam", Vector3.new(half * 2 + 3, 5, 3), aim * CFrame.new(0, 21, 0), Color3.fromRGB(245, 245, 250), Enum.Material.SmoothPlastic, parent)
+	local beam = part("ArchBeam", Vector3.new(half * 2 + 3.6, 5, 3.6), aim * CFrame.new(0, 21, 0), Color3.fromRGB(245, 245, 250), Enum.Material.SmoothPlastic, parent)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face

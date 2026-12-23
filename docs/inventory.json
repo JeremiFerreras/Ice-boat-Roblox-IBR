@@ -1,9 +1,9 @@
 {
-  "instances": 17,
+  "instances": 23,
   "classes": {
     "Folder": 1,
-    "LocalScript": 1,
-    "ModuleScript": 7,
+    "LocalScript": 2,
+    "ModuleScript": 12,
     "ReplicatedStorage": 1,
     "Script": 1,
     "ServerScriptService": 1,
@@ -17,7 +17,7 @@
     {
       "path": "src/ReplicatedStorage/Shared/Config/init.luau",
       "className": "ModuleScript",
-      "sha256": "667fded50385f4b721147eb4d25f47cda2d58ee6b71c604a18c23df1eded5e22"
+      "sha256": "612f88040d78cd60daff8d9e8e6e9672517bf7b762a986aebb5965c49288477e"
     },
     {
       "path": "src/ReplicatedStorage/Shared/BoatPhysics/init.luau",
@@ -32,32 +32,62 @@
     {
       "path": "src/ReplicatedStorage/Shared/Maps/init.luau",
       "className": "ModuleScript",
-      "sha256": "afb620968f57f9db88f4ddbb67279da3c2f50b60fef81e242d3fc8157e564037"
+      "sha256": "c590637e9841714dbabc3ebf80880ae935c1d123cf6a2c8d8d1eb42af20ea07b"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/RaceLogic/init.luau",
+      "className": "ModuleScript",
+      "sha256": "0a5b8bc9d81a126cafa6096de10a0ea998c924bd36dde5c1a90990f7a51aa08c"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/Progress/init.luau",
+      "className": "ModuleScript",
+      "sha256": "6168e5443335994eb87aecb2bea5970dd3003fd17463517f0c996d784d1e5a3a"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/RaceDirector/init.luau",
+      "className": "ModuleScript",
+      "sha256": "faacad6d88747a49f44b44f98c8da7ecb199d01dc3b51fa61973831287bfef9d"
+    },
+    {
+      "path": "src/ReplicatedStorage/Shared/BoatModel/init.luau",
+      "className": "ModuleScript",
+      "sha256": "6e29fc099ed61d3f69808625b1235385f92da6ffdfc33db2bb4c42b99e2ac31d"
     },
     {
       "path": "src/ServerScriptService/Main/init.server.luau",
       "className": "Script",
-      "sha256": "da3f5e589a5a86ef14befb81d00ccf60c0b6b638b1c51689767e287ec1dc4948"
+      "sha256": "482b456a004a2e229ab66325dc4486777b3620c144ee8beca021c0553b659dec"
     },
     {
       "path": "src/ServerScriptService/TrackBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "19a71915aa0cf90926b2bbf8aaaaace7047b8dfc40d2ff8314a32cc3d9ddaa7e"
+      "sha256": "16f5892886bfd48d378f45f9181a4a890166bfe40791f421524d8666558233b8"
     },
     {
       "path": "src/ServerScriptService/BoatBuilder/init.luau",
       "className": "ModuleScript",
-      "sha256": "bf803764b1b893c808e464817475d80e79f263435fe654a9918b4378e8aa75a9"
+      "sha256": "b8988a39a2477beaebfc240d4b6c04990444182ff47a5f6ac564d255e507b8c8"
     },
     {
       "path": "src/ServerScriptService/Scenery/init.luau",
       "className": "ModuleScript",
-      "sha256": "936671aeafced254aade3e6f98e11efd7f8f3cef95e85f65f1a295a57555e51b"
+      "sha256": "82cf6fe29fa719e77300b57be356dbcebe29e601c8c1adee861dd60d6d0f9998"
+    },
+    {
+      "path": "src/ServerScriptService/RaceServer/init.luau",
+      "className": "ModuleScript",
+      "sha256": "166deeaed4093047aa9567bc72e4cd71a2bd272f47c33952cd97d7fcf8daa444"
     },
     {
       "path": "src/StarterPlayer/StarterPlayerScripts/BoatClient/init.client.luau",
       "className": "LocalScript",
-      "sha256": "99e85662878ad59b891437d537907174e5712b538b707207935ccd63a6f862ba"
+      "sha256": "8d353890faf49b6dbb3844a242b5ea59755345ccf29b0595c27a65a8d855b6a2"
+    },
+    {
+      "path": "src/StarterPlayer/StarterPlayerScripts/RaceClient/init.client.luau",
+      "className": "LocalScript",
+      "sha256": "3575b3d34c037b3685a7931288ac6330ad433bc1cee2638d19cad04faeb6a399"
     }
   ],
   "referents": {
@@ -68,15 +98,21 @@
     "RBX10": "src/ReplicatedStorage/Shared/BoatPhysics",
     "RBX14": "src/ReplicatedStorage/Shared/TrackLayout",
     "RBX17": "src/ReplicatedStorage/Shared/Maps",
+    "RBX101": "src/ReplicatedStorage/Shared/RaceLogic",
+    "RBX102": "src/ReplicatedStorage/Shared/Progress",
+    "RBX103": "src/ReplicatedStorage/Shared/RaceDirector",
+    "RBX100": "src/ReplicatedStorage/Shared/BoatModel",
     "RBX4": "src/ServerScriptService",
     "RBX5": "src/ServerScriptService/Main",
     "RBX11": "src/ServerScriptService/TrackBuilder",
     "RBX12": "src/ServerScriptService/BoatBuilder",
     "RBX15": "src/ServerScriptService/Scenery",
+    "RBX104": "src/ServerScriptService/RaceServer",
     "RBX6": "src/ServerStorage",
     "RBX7": "src/StarterGui",
     "RBX8": "src/StarterPlayer",
     "RBX9": "src/StarterPlayer/StarterPlayerScripts",
-    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient"
+    "RBX13": "src/StarterPlayer/StarterPlayerScripts/BoatClient",
+    "RBX105": "src/StarterPlayer/StarterPlayerScripts/RaceClient"
   }
 }

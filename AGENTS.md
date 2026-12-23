@@ -41,6 +41,9 @@ o con el workflow **Convert .rbxl to .rbxlx** (lanzar a mano indicando la ruta d
 - La lógica que se pueda probar (reglas, física, economía, red) va en módulos que **no** usen servicios
   de Roblox, para poder ejecutarlos con `luau` en `tests/luau/`. Los scripts que sí los usan quedan finos.
 - Todo archivo `tests/luau/run-*.luau` lo ejecuta el workflow **Tests**; una prueba que falla debe usar `error(...)`.
+- Z-fighting: `run-overlap-tests.luau` construye mapas, lobby y bote con un simulador de Roblox y falla si dos
+  cajas de distinto aspecto tienen caras visibles en el mismo plano. Antes hay que ejecutar
+  `python3 tools/gen_overlap_harness.py`. Las marcas sobre el hielo se crean con `flatMark`, una capa por tipo.
 - Para congelar un módulo, añadir su ruta a `SEALED` en `tools/seal.py` y ejecutar `python3 tools/seal.py --reseal`.
 - Estas pruebas no sustituyen a probar en Roblox Studio antes de publicar.
 - Si un workflow falla por un nombre de instancia o ruta, revisar que `src/` y `place.py` coinciden con lo que
